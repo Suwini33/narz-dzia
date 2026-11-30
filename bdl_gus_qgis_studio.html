@@ -1,0 +1,3520 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BDL GUS → QGIS Studio</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- External Libraries via CDNs -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER & 5-STEP STUDIO NAVIGATION                                 -->
+  <!-- ===================================================================== -->
+  <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 shadow-lg shadow-slate-950/50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-emerald-500 flex items-center justify-center text-slate-950 shadow-lg shadow-cyan-500/20 shrink-0">
+            <i data-lucide="map" class="w-5 h-5 stroke-[2.5]"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">BDL GUS → QGIS Studio</h1>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <i data-lucide="shield-check" class="w-3 h-3"></i>
+                TERYT 7-znakowy SAFE
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">Naprawa kodów TERYT (@String), wskaźniki, klasyfikacja Jenksa, wykresy PNG oraz eksport QGIS i Excel (.xlsx)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <!-- Dataset Status Counter Pill -->
+          <div id="header-stats-pill" class="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono text-slate-400">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="rows-3" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <strong id="hdr-rows" class="text-white">0</strong> wierszy
+            </span>
+            <span class="text-slate-700">|</span>
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="columns-3" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <strong id="hdr-cols" class="text-white">0</strong> kolumn
+            </span>
+          </div>
+
+          <!-- Quick Demo Loader Button -->
+          <button id="btn-header-demo" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 shadow-md shadow-cyan-500/20 transition cursor-pointer">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Załaduj dane demo BDL</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5-Step Horizontal Navigation Bar -->
+      <nav aria-label="Kroki pracy" class="flex items-center gap-1.5 overflow-x-auto pb-3 pt-1 -mx-1 px-1">
+        <button data-step="1" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer border">
+          <span class="step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold">1</span>
+          <span>Import & Podgląd</span>
+        </button>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700 shrink-0"></i>
+
+        <button data-step="2" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer border">
+          <span class="step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold">2</span>
+          <span>Czyszczenie & TERYT</span>
+        </button>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700 shrink-0"></i>
+
+        <button data-step="3" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer border">
+          <span class="step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold">3</span>
+          <span>Wskaźniki & Dynamika</span>
+        </button>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700 shrink-0"></i>
+
+        <button data-step="4" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer border">
+          <span class="step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold">4</span>
+          <span>Klasyfikacja, Wykresy & Raport</span>
+        </button>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700 shrink-0"></i>
+
+        <button data-step="5" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer border">
+          <span class="step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold">5</span>
+          <span>Eksport do QGIS i Excela</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE CONTAINER                                              -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- STEP 1: IMPORT & PODGLĄD (SUROWE DANE)                              -->
+    <!-- =================================================================== -->
+    <section id="step-1" class="step-panel space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Drag and Drop Uploader -->
+        <div class="lg:col-span-2 bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold text-white flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-cyan-400"></i>
+              Wczytaj plik eksportu z BDL GUS
+            </h2>
+            <span class="text-xs font-mono text-slate-400">.CSV / .XLSX / .XLS</span>
+          </div>
+
+          <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-cyan-400 hover:bg-cyan-500/5 rounded-xl p-6 sm:p-8 text-center transition cursor-pointer">
+            <input type="file" id="file-input" accept=".csv,.xlsx,.xls,.txt" class="hidden">
+            <div class="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center mx-auto mb-3 border border-cyan-500/20">
+              <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-100">Przeciągnij i upuść plik tutaj lub kliknij, aby wybrać</p>
+            <p class="text-xs text-slate-400 mt-1">100% przetwarzania lokalnie w przeglądarce — zero wysyłania plików na zewnętrzny serwer.</p>
+            <p id="loaded-filename" class="mt-3 text-xs font-mono text-emerald-400 font-medium hidden"></p>
+          </div>
+
+          <!-- Collapsible Paste Data Section -->
+          <div class="mt-4 border-t border-slate-800 pt-3">
+            <button id="btn-toggle-paste" type="button" class="flex items-center justify-between w-full text-left text-xs font-semibold text-cyan-400 hover:text-cyan-300 py-1 cursor-pointer">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
+                Wklej tabelę ze schowka (Ctrl+V z Excela / BDL)
+              </span>
+              <i id="paste-chevron" data-lucide="chevron-down" class="w-4 h-4 transition-transform"></i>
+            </button>
+            <div id="paste-container" class="hidden mt-3 space-y-2.5">
+              <textarea id="paste-textarea" rows="5" placeholder="Zaznacz tabelę w Excelu lub BDL GUS, skopiuj (Ctrl+C) i wklej tutaj (Ctrl+V)..." class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 p-3 text-xs font-mono focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none placeholder:text-slate-600"></textarea>
+              <div class="flex justify-end">
+                <button id="btn-process-paste" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  Przetwórz wklejone dane
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Built-in Demo Dataset Card -->
+        <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/60 rounded-xl border border-cyan-500/30 p-5 shadow-lg flex flex-col justify-between">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[11px] font-semibold mb-3">
+              <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+              Zestaw testowy BDL GUS
+            </div>
+            <h3 class="text-base font-bold text-white leading-snug">Powiat krasnostawski — 10 gmin</h3>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">
+              Realistyczne, celowo „brudne” dane GUS (2019 i 2024), które testują wszystkie typowe błędy psujące złączenia w QGIS i Excelu:
+            </p>
+            <ul class="mt-3 space-y-1.5 text-xs text-slate-300">
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> ucięte zera TERYT (<span class="font-mono text-amber-300">606011 → 0606011</span>)</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> przecinki dziesiętne i spacje (<span class="font-mono text-amber-300">18 450</span>, <span class="font-mono text-amber-300">84,5</span>)</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> braki danych GUS (<span class="font-mono text-amber-300">-</span> oraz <span class="font-mono text-amber-300">x</span>)</li>
+              <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> wodociągi i kanalizacja (2019 vs 2024)</li>
+            </ul>
+          </div>
+          <button id="btn-step1-demo" type="button" class="mt-5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-md shadow-emerald-500/20 cursor-pointer">
+            <i data-lucide="database" class="w-4 h-4"></i>
+            Załaduj dane demo BDL (Powiat krasnostawski — 10 gmin)
+          </button>
+        </div>
+      </div>
+
+      <!-- Import Settings Bar -->
+      <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-md">
+        <div class="flex flex-wrap items-end gap-4">
+          <div id="excel-sheet-wrap" class="hidden min-w-[180px]">
+            <label for="select-sheet" class="block text-xs font-semibold text-slate-300 mb-1">Arkusz Excel (.xlsx)</label>
+            <select id="select-sheet" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+          </div>
+
+          <div id="csv-encoding-wrap" class="min-w-[185px]">
+            <label for="select-encoding" class="block text-xs font-semibold text-slate-300 mb-1">Kodowanie znaków CSV</label>
+            <select id="select-encoding" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none">
+              <option value="utf-8">UTF-8 (standardowe)</option>
+              <option value="windows-1250">Windows-1250 (starsze pliki GUS)</option>
+            </select>
+          </div>
+
+          <div id="csv-delimiter-wrap" class="min-w-[170px]">
+            <label for="select-delimiter" class="block text-xs font-semibold text-slate-300 mb-1">Separator kolumn CSV</label>
+            <select id="select-delimiter" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none">
+              <option value="auto">Automatyczny</option>
+              <option value=";">Średnik ( ; )</option>
+              <option value=",">Przecinek ( , )</option>
+              <option value="&#9;">Tabulator ( TAB )</option>
+            </select>
+          </div>
+
+          <div class="w-48">
+            <label for="input-skip-rows" class="block text-xs font-semibold text-slate-300 mb-1">Pomiń wiersze nagłówkowe GUS</label>
+            <input id="input-skip-rows" type="number" min="0" max="15" value="0" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-cyan-500 outline-none">
+          </div>
+
+          <div class="ml-auto flex items-center gap-2">
+            <button id="btn-goto-step2" type="button" class="hidden inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md transition cursor-pointer">
+              <span>Dalej: Czyszczenie & TERYT</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Automatic Diagnostics Banner -->
+      <div id="diagnostics-banner" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0 mt-0.5 border border-amber-500/30">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          </div>
+          <div class="flex-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">Automatyczna diagnostyka surowych danych BDL GUS</h3>
+            <div id="diagnostics-list" class="mt-2 flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Raw Data Preview Table -->
+      <div class="bg-slate-900 rounded-xl border border-slate-800 shadow-lg overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90">
+          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i data-lucide="table" class="w-4 h-4 text-cyan-400"></i>
+            Podgląd surowych danych (pierwsze 50 wierszy)
+          </h3>
+          <span id="raw-preview-meta" class="text-xs font-mono text-slate-400">Brak wczytanych danych</span>
+        </div>
+        <div id="raw-table-wrap" class="overflow-x-auto max-h-[420px]">
+          <div class="p-10 text-center text-sm text-slate-500">
+            Wczytaj plik CSV/XLSX, wklej tabelę albo kliknij <strong class="text-cyan-400">„Załaduj dane demo BDL”</strong>, aby rozpocząć.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 2: CZYSZCZENIE & TERYT (POD QGIS JOIN I EXCEL @)               -->
+    <!-- =================================================================== -->
+    <section id="step-2" class="step-panel hidden space-y-5">
+      <div id="step2-empty" class="bg-slate-900 rounded-xl border border-slate-800 p-10 text-center">
+        <p class="text-sm text-slate-400">Najpierw wczytaj dane w Kroku 1 lub kliknij „Załaduj dane demo BDL” w górnym pasku.</p>
+      </div>
+
+      <div id="step2-content" class="hidden space-y-5">
+        <!-- Prominent Live TERYT Diagnostic Badge -->
+        <div id="step2-teryt-banner" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center border border-emerald-500/30 shrink-0">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Weryfikacja TERYT na żywo (Ochrona wiodących zer)</div>
+              <div id="step2-teryt-diag-text" class="text-xs sm:text-sm font-mono text-white mt-0.5"></div>
+            </div>
+          </div>
+          <div id="step2-teryt-count-badge" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-500/40"></div>
+        </div>
+
+        <!-- Top Config Cards Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Card 1: Naprawa kodów TERYT -->
+          <div class="bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <span class="w-6 h-6 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center justify-center text-xs font-bold">1</span>
+                Naprawa kodów TERYT (klucz złączenia QGIS / Excel @)
+              </h2>
+              <span class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ZAWSZE STRING</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="select-teryt-col" class="block text-xs font-semibold text-slate-300 mb-1">Kolumna z kodem TERYT</label>
+                <select id="select-teryt-col" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+              </div>
+              <div>
+                <label for="select-teryt-format" class="block text-xs font-semibold text-slate-300 mb-1">Docelowa długość TERYT (N)</label>
+                <select id="select-teryt-format" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none">
+                  <option value="7">7 znaków — Gminy (JPT_KOD_JE - domyślne)</option>
+                  <option value="6">6 znaków — Gminy bez cyfry typu</option>
+                  <option value="4">4 znaki — Powiaty</option>
+                  <option value="2">2 znaki — Województwa</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              <div class="text-[11px] text-slate-400 bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 leading-relaxed">
+                Algorytm: <code class="font-mono text-cyan-300">String → usuń .0/,0 → usuń nie-cyfry → padStart(N, '0') / slice(0, N)</code>. Kolumna TERYT nigdy nie przechodzi przez typ liczbowy.
+              </div>
+              <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer p-2.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/50 transition">
+                <input id="chk-teryt-derived" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500 w-4 h-4">
+                <span>Dodaj kolumny pochodne (<code class="font-mono text-emerald-300">TERYT_WOJ</code>, <code class="font-mono text-emerald-300">TERYT_POW</code>, <code class="font-mono text-emerald-300">TYP_GMINY</code>) — również jako String / @</span>
+              </label>
+            </div>
+
+            <!-- Live Before -> After Preview Pills -->
+            <div class="rounded-lg bg-slate-950 border border-slate-800 p-3">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Transformacja pierwszych kodów (Przed → Po)</div>
+              <div id="teryt-preview-pills" class="flex flex-wrap gap-2 text-xs font-mono"></div>
+            </div>
+          </div>
+
+          <!-- Card 2: Czyszczenie liczb i braków danych -->
+          <div class="bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg flex flex-col justify-between space-y-4">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center justify-center text-xs font-bold">2</span>
+                  Czyszczenie liczb i braków danych GUS
+                </h2>
+                <span class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">REAL / INT</span>
+              </div>
+
+              <div class="space-y-2.5">
+                <label class="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-emerald-500/50 transition">
+                  <input id="chk-fix-numbers" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500 w-4 h-4 mt-0.5">
+                  <div>
+                    <div class="font-semibold text-white">Zamień przecinki na kropki i wyczyść spacje w liczbach</div>
+                    <div class="text-slate-400 mt-0.5">Konwertuje np. <span class="font-mono text-amber-300">18 450</span> → <span class="font-mono text-emerald-300">18450</span> oraz <span class="font-mono text-amber-300">84,5</span> → <span class="font-mono text-emerald-300">84.5</span> (w tym twarde spacje NBSP)</div>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-emerald-500/50 transition">
+                  <input id="chk-fix-nulls" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500 w-4 h-4 mt-0.5">
+                  <div>
+                    <div class="font-semibold text-white">Zamień „-”, „x”, „b.d.” na puste NULL</div>
+                    <div class="text-slate-400 mt-0.5">Zapobiega rozpoznawaniu całych kolumn liczbowych jako tekst w QGIS</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+              <span class="text-xs text-slate-400">Zmiany odświeżają cały projekt na żywo.</span>
+              <button id="btn-goto-step3" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer">
+                <span>Dalej: Wskaźniki</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Standaryzacja nazw kolumn (Interactive Column Mapper) -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center justify-center text-xs font-bold">3</span>
+              Standaryzacja nazw kolumn (QGIS / Shapefile)
+            </h2>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button data-preset="original" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer">Oryginalne</button>
+              <button data-preset="qgis" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer">snake_case QGIS</button>
+              <button data-preset="shp" type="button" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer">Shapefile (max 10 zn. bez duplikatów)</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-800 rounded-lg">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-950 border-b border-slate-800 text-slate-400">
+                  <th class="py-2.5 px-3 w-12 text-center">Użyj</th>
+                  <th class="py-2.5 px-3">Oryginalna nazwa BDL</th>
+                  <th class="py-2.5 px-3 w-72">Docelowa nazwa pola</th>
+                  <th class="py-2.5 px-3 w-40">Typ QGIS / Excel</th>
+                  <th class="py-2.5 px-3 w-24 text-right">Długość</th>
+                </tr>
+              </thead>
+              <tbody id="column-mapper-body" class="divide-y divide-slate-800/80"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Live Cleaned Data Preview Table -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 shadow-lg overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+              Podgląd wyczyszczonej tabeli (z weryfikacją długości TERYT)
+            </h3>
+            <div class="flex items-center gap-2 text-[11px] font-mono">
+              <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">STRING (@)</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">REAL</span>
+              <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">INTEGER</span>
+              <span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">NULL</span>
+            </div>
+          </div>
+          <div id="clean-table-wrap" class="overflow-x-auto max-h-[420px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 3: WSKAŹNIKI & DYNAMIKA (KALKULATOR)                           -->
+    <!-- =================================================================== -->
+    <section id="step-3" class="step-panel hidden space-y-5">
+      <div id="step3-empty" class="bg-slate-900 rounded-xl border border-slate-800 p-10 text-center">
+        <p class="text-sm text-slate-400">Najpierw wczytaj dane w Kroku 1, aby tworzyć wskaźniki przestrzenne.</p>
+      </div>
+
+      <div id="step3-content" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Formula Builder -->
+          <div class="lg:col-span-7 bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4 text-cyan-400"></i>
+                Kalkulator nowych kolumn analitycznych
+              </h2>
+              <span class="text-xs text-slate-400">Dostępne od razu w wykresach i eksporcie</span>
+            </div>
+
+            <!-- Mode Selector Tabs -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button data-calc-mode="ratio" type="button" class="calc-mode-btn p-2.5 rounded-lg border text-left transition cursor-pointer">
+                <div class="text-xs font-bold">A. Wskaźnik / Gęstość</div>
+                <div class="text-[11px] opacity-80 mt-0.5 font-mono">(A / B) × Mnożnik</div>
+              </button>
+              <button data-calc-mode="dynamics" type="button" class="calc-mode-btn p-2.5 rounded-lg border text-left transition cursor-pointer">
+                <div class="text-xs font-bold">B. Dynamika w czasie</div>
+                <div class="text-[11px] opacity-80 mt-0.5 font-mono">((B − A) / A) × 100%</div>
+              </button>
+              <button data-calc-mode="index" type="button" class="calc-mode-btn p-2.5 rounded-lg border text-left transition cursor-pointer">
+                <div class="text-xs font-bold">C. Indeks od średniej</div>
+                <div class="text-[11px] opacity-80 mt-0.5 font-mono">(A / Średnia) × 100%</div>
+              </button>
+            </div>
+
+            <!-- Dynamic Inputs Area -->
+            <div class="space-y-4 pt-3 border-t border-slate-800">
+              <!-- Mode A: Ratio -->
+              <div id="calc-mode-ratio" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="calc-ratio-a" class="block text-xs font-semibold text-slate-300 mb-1">Licznik (Kolumna A)</label>
+                    <select id="calc-ratio-a" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+                  </div>
+                  <div>
+                    <label for="calc-ratio-b" class="block text-xs font-semibold text-slate-300 mb-1">Mianownik (Kolumna B)</label>
+                    <select id="calc-ratio-b" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1.5">Mnożnik (1, 100, 1000, 10000)</label>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" data-mult="1" class="mult-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-950 hover:border-cyan-400 text-slate-200 transition cursor-pointer">× 1 (gęstość)</button>
+                    <button type="button" data-mult="100" class="mult-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-950 hover:border-cyan-400 text-slate-200 transition cursor-pointer">× 100 (%)</button>
+                    <button type="button" data-mult="1000" class="mult-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-950 hover:border-cyan-400 text-slate-200 transition cursor-pointer">× 1000 (na 1000 os.)</button>
+                    <button type="button" data-mult="10000" class="mult-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-950 hover:border-cyan-400 text-slate-200 transition cursor-pointer">× 10 000</button>
+                    <input id="calc-ratio-mult" type="number" step="any" value="1000" class="w-24 rounded-lg border border-slate-700 bg-slate-950 text-cyan-300 px-2.5 py-1.5 text-xs font-mono focus:ring-2 focus:ring-cyan-500 outline-none">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mode B: Dynamics -->
+              <div id="calc-mode-dynamics" class="hidden space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="calc-dyn-a" class="block text-xs font-semibold text-slate-300 mb-1">Rok bazowy / wcześniejszy (A)</label>
+                    <select id="calc-dyn-a" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+                  </div>
+                  <div>
+                    <label for="calc-dyn-b" class="block text-xs font-semibold text-slate-300 mb-1">Rok końcowy / nowszy (B)</label>
+                    <select id="calc-dyn-b" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+                  </div>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input id="calc-dyn-abs" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500 w-4 h-4">
+                  <span>Utwórz również kolumnę z różnicą bezwzględną (<code class="font-mono text-emerald-300">Rok końcowy − Rok bazowy</code>)</span>
+                </label>
+              </div>
+
+              <!-- Mode C: Deviation from Mean -->
+              <div id="calc-mode-index" class="hidden space-y-3">
+                <div>
+                  <label for="calc-idx-a" class="block text-xs font-semibold text-slate-300 mb-1">Kolumna do porównania ze średnią (100% = średnia zbioru)</label>
+                  <select id="calc-idx-a" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-cyan-500 outline-none"></select>
+                </div>
+                <p class="text-xs text-slate-400 bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+                  Wynik <strong class="text-emerald-300">120.0</strong> oznacza wartość o 20% wyższą od średniej, a <strong class="text-amber-300">85.0</strong> o 15% niższą.
+                </p>
+              </div>
+
+              <!-- Custom Column Name & Add Button -->
+              <div class="flex flex-wrap items-end gap-3 pt-3 border-t border-slate-800">
+                <div class="flex-1 min-w-[200px]">
+                  <label for="calc-col-name" class="block text-xs font-semibold text-slate-300 mb-1">Nazwa nowej kolumny (QGIS)</label>
+                  <input id="calc-col-name" type="text" placeholder="np. wodociag_na_1000" class="w-full rounded-lg border border-slate-700 bg-slate-950 text-cyan-300 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-cyan-500 outline-none">
+                </div>
+                <button id="btn-add-indicator" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md transition cursor-pointer">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  Dodaj wskaźnik do tabeli
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Created Derived Indicators List -->
+          <div class="lg:col-span-5 bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="layers" class="w-4 h-4 text-emerald-400"></i>
+                Dodane wskaźniki (<span id="derived-count">0</span>)
+              </h3>
+              <button id="btn-goto-step4" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 cursor-pointer">
+                <span>Dalej: Klasyfikacja i Wykresy</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div id="derived-list" class="flex-1 space-y-2.5 overflow-y-auto max-h-[360px]"></div>
+          </div>
+        </div>
+
+        <!-- Compact Preview of Table with Derived Columns -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 shadow-lg overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Podgląd tabeli z obliczonymi wskaźnikami</h3>
+            <span class="text-xs font-mono text-emerald-400">Nowe kolumny wyróżnione szmaragdowym akcentem</span>
+          </div>
+          <div id="step3-table-wrap" class="overflow-x-auto max-h-[340px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 4: KLASYFIKACJA QGIS, WYKRESY & OPIS DO RAPORTU                -->
+    <!-- =================================================================== -->
+    <section id="step-4" class="step-panel hidden space-y-6">
+      <div id="step4-empty" class="bg-slate-900 rounded-xl border border-slate-800 p-10 text-center">
+        <p class="text-sm text-slate-400">Najpierw wczytaj dane w Kroku 1, aby uruchomić klasyfikację kartogramu, wykresy i generator opisu.</p>
+      </div>
+
+      <div id="step4-content" class="hidden space-y-6">
+
+        <!-- PANEL 1: KLASYFIKACJA QGIS (FISHER-JENKS, KWANTYLE, RÓWNE PRZEDZIAŁY) -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <i data-lucide="palette" class="w-4 h-4 text-cyan-400"></i>
+                1. Pomocnik Kartogramu (Klasyfikacja Fisher-Jenks / ColorBrewer)
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Oblicza dokładne progi klas (algorytm Fisher-Jenks Natural Breaks w programowaniu dynamicznym) gotowe do skopiowania do QGIS.</p>
+            </div>
+            <button id="btn-copy-breaks" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition cursor-pointer">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Kopiuj progi klas do QGIS
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-950 p-3.5 rounded-lg border border-slate-800">
+            <div>
+              <label for="class-col" class="block text-xs font-semibold text-slate-300 mb-1">Kolumna numeryczna</label>
+              <select id="class-col" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+            </div>
+            <div>
+              <label for="class-method" class="block text-xs font-semibold text-slate-300 mb-1">Metoda klasyfikacji</label>
+              <select id="class-method" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500">
+                <option value="jenks">Natural Breaks (Fisher-Jenks)</option>
+                <option value="quantiles">Kwantyle (Quantiles)</option>
+                <option value="equal">Równe przedziały (Equal Interval)</option>
+              </select>
+            </div>
+            <div>
+              <label for="class-count" class="block text-xs font-semibold text-slate-300 mb-1">Liczba klas (3–7)</label>
+              <select id="class-count" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-mono font-medium outline-none focus:ring-2 focus:ring-cyan-500">
+                <option value="3">3 klasy</option>
+                <option value="4">4 klasy</option>
+                <option value="5" selected>5 klas (zalecane)</option>
+                <option value="6">6 klas</option>
+                <option value="7">7 klas</option>
+              </select>
+            </div>
+            <div>
+              <label for="class-ramp" class="block text-xs font-semibold text-slate-300 mb-1">Paleta ColorBrewer / GIS</label>
+              <select id="class-ramp" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500">
+                <option value="Blues">Blues (Błękity)</option>
+                <option value="YlOrRd">YlOrRd (Żółć → Czerwień)</option>
+                <option value="Viridis">Viridis (Percepcyjna)</option>
+                <option value="RdYlGn">RdYlGn (Rozbieżna)</option>
+                <option value="PuBuGn">PuBuGn (Fiolet → Turkus)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Horizontal Distribution Strip -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+              <span>Rozkład obiektów na osi wartości i granice klas</span>
+              <span id="class-range-label" class="font-mono text-cyan-300"></span>
+            </div>
+            <div id="class-distribution-strip" class="relative h-12 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden"></div>
+          </div>
+
+          <!-- Visual Legend Cards -->
+          <div id="class-legend-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+        </div>
+
+        <!-- PANEL 2: GENERATOR WYKRESÓW DO WORDA / PREZENTACJI (CHART.JS) -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i>
+                2. Generator Wykresów (Eksport PNG High-Res z białym tłem)
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Podgląd dokładnie na białym tle do Worda/PowerPointa: wykres słupkowy, korelacja z regresją liniową oraz porównanie dwóch lat.</p>
+            </div>
+            <button id="btn-download-png" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 shadow-md transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              Pobierz wykres PNG (High-Res)
+            </button>
+          </div>
+
+          <!-- Chart Type Tabs -->
+          <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+            <button data-chart-type="bar" type="button" class="chart-type-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer">Wykres słupkowy posortowany</button>
+            <button data-chart-type="scatter" type="button" class="chart-type-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer">Korelacja X vs Y (r Pearsona + R² + trend)</button>
+            <button data-chart-type="compare" type="button" class="chart-type-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer">Porównanie dwóch lat / zmiennych</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Chart Controls Sidebar -->
+            <div class="lg:col-span-4 space-y-3 bg-slate-950 rounded-xl border border-slate-800 p-4">
+              <div>
+                <label for="chart-label-col" class="block text-xs font-semibold text-slate-300 mb-1">Kolumna z nazwą jednostki</label>
+                <select id="chart-label-col" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+              </div>
+
+              <!-- Bar Controls -->
+              <div id="ctrl-bar" class="space-y-3">
+                <div>
+                  <label for="chart-val-col" class="block text-xs font-semibold text-slate-300 mb-1">Wskaźnik (oś Y)</label>
+                  <select id="chart-val-col" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+                </div>
+                <div class="flex flex-col gap-2">
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input id="chart-sort-desc" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500 w-4 h-4">
+                    <span>Sortuj malejąco</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input id="chart-show-mean" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500 w-4 h-4">
+                    <span>Pokaż linię średniej</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Scatter Controls -->
+              <div id="ctrl-scatter" class="hidden space-y-3">
+                <div>
+                  <label for="chart-scatter-x" class="block text-xs font-semibold text-slate-300 mb-1">Oś X (zmienna niezależna)</label>
+                  <select id="chart-scatter-x" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+                </div>
+                <div>
+                  <label for="chart-scatter-y" class="block text-xs font-semibold text-slate-300 mb-1">Oś Y (zmienna zależna)</label>
+                  <select id="chart-scatter-y" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+                </div>
+                <div id="pearson-badge" class="rounded-lg bg-cyan-500/10 border border-cyan-500/30 p-3 text-xs space-y-1"></div>
+              </div>
+
+              <!-- Two-Year Comparison Controls -->
+              <div id="ctrl-compare" class="hidden space-y-3">
+                <div>
+                  <label for="chart-cmp-a" class="block text-xs font-semibold text-slate-300 mb-1">Seria 1 (np. Rok 2019)</label>
+                  <select id="chart-cmp-a" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+                </div>
+                <div>
+                  <label for="chart-cmp-b" class="block text-xs font-semibold text-slate-300 mb-1">Seria 2 (np. Rok 2024)</label>
+                  <select id="chart-cmp-b" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input id="chart-cmp-sort" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500 w-4 h-4">
+                  <span>Sortuj wg Serii 2 malejąco</span>
+                </label>
+              </div>
+
+              <!-- Highlight Unit (Bar & Scatter) -->
+              <div id="ctrl-highlight">
+                <label for="chart-highlight-unit" class="block text-xs font-semibold text-slate-300 mb-1">Wyróżnij konkretną gminę (akcent)</label>
+                <select id="chart-highlight-unit" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-2 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+              </div>
+
+              <!-- Editable Title & Axis Label -->
+              <div class="pt-2 border-t border-slate-800 space-y-2.5">
+                <div>
+                  <label for="chart-title-input" class="block text-xs font-semibold text-slate-300 mb-1">Tytuł wykresu</label>
+                  <input id="chart-title-input" type="text" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                </div>
+                <div>
+                  <label for="chart-ylabel-input" class="block text-xs font-semibold text-slate-300 mb-1">Etykieta osi wartości (Y)</label>
+                  <input id="chart-ylabel-input" type="text" class="w-full rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-cyan-500">
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart Canvas Area (Crisp White Print Preview for Word/PPTX) -->
+            <div class="lg:col-span-8 bg-white rounded-xl border-2 border-slate-700 p-4 flex flex-col justify-between min-h-[400px] shadow-inner">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Podgląd eksportu (białe tło do Worda)</span>
+                <span class="text-[11px] font-mono text-slate-400">PNG 2× Retina Ready</span>
+              </div>
+              <div class="relative w-full h-[370px]">
+                <canvas id="main-chart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: GENERATOR OPISU STATYSTYCZNEGO (DO RAPORTU / WORDA) -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 p-5 shadow-lg space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <i data-lucide="file-text" class="w-4 h-4 text-cyan-400"></i>
+                3. Generator Opisu Statystycznego (do Worda / Raportu)
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Automatyczny akapit z wartościami skrajnymi, nazwami gmin, średnią, medianą, rozstępem i współczynnikiem zmienności.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="stats-col" class="text-xs font-semibold text-slate-300">Zmienna:</label>
+              <select id="stats-col" class="rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-3 py-1.5 text-xs font-medium outline-none focus:ring-2 focus:ring-cyan-500"></select>
+            </div>
+          </div>
+
+          <!-- 6 Compact KPI Cards -->
+          <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+          <!-- Editable Academic Paragraph -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="report-textarea" class="text-xs font-semibold text-slate-300">Wygenerowany akapit analityczny (możesz go edytować przed skopiowaniem):</label>
+              <div class="flex items-center gap-2">
+                <button id="btn-refresh-report" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-slate-700 transition cursor-pointer">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  Odśwież szablon
+                </button>
+                <button id="btn-copy-report" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm transition cursor-pointer">
+                  <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
+                  <span>Kopiuj tekst</span>
+                </button>
+              </div>
+            </div>
+            <textarea id="report-textarea" rows="5" class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3.5 text-sm text-slate-100 leading-relaxed focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 5: EKSPORT DO QGIS I EXCELA (Z WERYFIKACJĄ TERYT)              -->
+    <!-- =================================================================== -->
+    <section id="step-5" class="step-panel hidden space-y-5">
+      <div id="step5-empty" class="bg-slate-900 rounded-xl border border-slate-800 p-10 text-center">
+        <p class="text-sm text-slate-400">Najpierw wczytaj dane w Kroku 1, aby przygotować paczkę eksportu do QGIS i Excela.</p>
+      </div>
+
+      <div id="step5-content" class="hidden space-y-5">
+        <!-- Prominent TERYT Verification Diagnostic Banner -->
+        <div id="step5-teryt-banner" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center border border-emerald-500/30 shrink-0">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Diagnostyka przed zapisem pliku (.xlsx / .csv + .csvt)</div>
+              <div id="step5-teryt-diag-text" class="text-xs sm:text-sm font-mono text-white mt-0.5"></div>
+            </div>
+          </div>
+          <div id="step5-teryt-count-badge" class="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-500/40"></div>
+        </div>
+
+        <!-- Export Readiness Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-md">
+            <div class="text-xs font-medium text-slate-400">Liczba obiektów (wierszy)</div>
+            <div id="exp-rows" class="text-2xl font-bold font-mono text-white mt-1">0</div>
+            <div class="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i> Gotowe do złączenia
+            </div>
+          </div>
+
+          <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-md">
+            <div class="text-xs font-medium text-slate-400">Liczba pól (kolumn)</div>
+            <div id="exp-cols" class="text-2xl font-bold font-mono text-white mt-1">0</div>
+            <div id="exp-derived-note" class="text-[11px] text-cyan-400 mt-1">w tym 0 obliczonych wskaźników</div>
+          </div>
+
+          <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-md">
+            <div class="text-xs font-medium text-slate-400">Ochrona TERYT w Excel (.xlsx)</div>
+            <div id="exp-teryt-status" class="text-sm font-bold text-emerald-400 mt-1.5 flex items-center gap-1.5"></div>
+            <div id="exp-teryt-detail" class="text-[11px] text-slate-400 font-mono mt-1"></div>
+          </div>
+
+          <div class="bg-slate-900 rounded-xl border border-slate-800 p-4 shadow-md">
+            <div class="text-xs font-medium text-slate-400">Standard CSV / CSVT</div>
+            <div class="text-sm font-bold text-cyan-400 mt-1.5 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
+              UTF-8 • Kropki • Cudzysłowy
+            </div>
+            <div class="text-[11px] text-slate-400 font-mono mt-1">TERYT: "String" | Liczby: "Real"/"Integer"</div>
+          </div>
+        </div>
+
+        <!-- Download Actions + QGIS Cheat Sheet -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left: Primary Downloads -->
+          <div class="lg:col-span-7 bg-slate-900 rounded-xl border border-slate-800 p-6 shadow-lg space-y-4">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="package-check" class="w-5 h-5 text-cyan-400"></i>
+              Eksport gotowych plików do QGIS i Excela
+            </h2>
+
+            <!-- Primary CTA 1: QGIS ZIP Bundle -->
+            <button id="btn-dl-zip" type="button" class="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-cyan-500/20 transition cursor-pointer group">
+              <div class="flex items-center gap-3.5 text-left">
+                <div class="w-11 h-11 rounded-lg bg-slate-950/15 flex items-center justify-center shrink-0">
+                  <i data-lucide="archive" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <div class="text-sm sm:text-base font-extrabold">1. Pobierz paczkę ZIP pod QGIS (.zip)</div>
+                  <div class="text-xs font-medium text-slate-900 mt-0.5">Zawiera: <span class="font-mono font-bold">dane_bdl_qgis.csv</span> + <span class="font-mono font-bold">dane_bdl_qgis.csvt</span> + <span class="font-mono font-bold">slownik_kolumn.txt</span></div>
+                </div>
+              </div>
+              <i data-lucide="download" class="w-5 h-5 group-hover:translate-y-0.5 transition-transform shrink-0"></i>
+            </button>
+
+            <!-- Primary CTA 2: Clean Excel (.xlsx) with forced String @ -->
+            <button id="btn-dl-xlsx" type="button" class="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition cursor-pointer group">
+              <div class="flex items-center gap-3.5 text-left">
+                <div class="w-11 h-11 rounded-lg bg-slate-950/15 flex items-center justify-center shrink-0">
+                  <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <div class="text-sm sm:text-base font-extrabold">2. Pobierz czysty plik Excel (.xlsx) z wymuszonym Tekstem (@)</div>
+                  <div class="text-xs font-medium text-slate-900 mt-0.5">Arkusz 1: Dane (<span class="font-mono font-bold">t:'s', z:'@'</span> dla TERYT) + Arkusz 2: <span class="font-mono font-bold">Slownik_kolumn</span></div>
+                </div>
+              </div>
+              <i data-lucide="download" class="w-5 h-5 group-hover:translate-y-0.5 transition-transform shrink-0"></i>
+            </button>
+
+            <!-- Quick Secondary Downloads -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <button id="btn-dl-csv" type="button" class="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-slate-700 bg-slate-950 hover:border-cyan-400 text-slate-200 text-xs font-semibold transition cursor-pointer">
+                <i data-lucide="file-text" class="w-4 h-4 text-cyan-400"></i>
+                Tylko plik CSV (UTF-8)
+              </button>
+              <button id="btn-dl-csvt" type="button" class="flex items-center justify-center gap-2 p-2.5 rounded-lg border border-slate-700 bg-slate-950 hover:border-emerald-400 text-slate-200 text-xs font-semibold transition cursor-pointer">
+                <i data-lucide="file-code-2" class="w-4 h-4 text-emerald-400"></i>
+                Tylko plik typów .csvt
+              </button>
+            </div>
+
+            <!-- CSVT Preview Box -->
+            <div class="rounded-lg bg-slate-950 border border-slate-800 p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                <span>Podgląd zawartości: dane_bdl_qgis.csvt</span>
+                <span class="text-emerald-400">Wymusza typy kolumn w QGIS</span>
+              </div>
+              <div id="csvt-preview-box" class="text-xs font-mono text-cyan-300 break-all leading-relaxed"></div>
+            </div>
+          </div>
+
+          <!-- Right: QGIS Join Cheat Sheet -->
+          <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 rounded-xl border border-slate-800 p-6 shadow-lg flex flex-col justify-between">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold mb-3">
+                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                Ściąga QGIS Join
+              </div>
+              <h3 class="text-base font-bold text-white">Jak połączyć z warstwą granic PRG w 15 sekund</h3>
+
+              <ol class="mt-4 space-y-4 text-xs text-slate-300">
+                <li class="flex gap-3">
+                  <span class="w-6 h-6 rounded-full bg-cyan-500 text-slate-950 font-extrabold flex items-center justify-center shrink-0">1</span>
+                  <div>
+                    <p class="font-bold text-white">Rozpakuj CSV i CSVT do jednego folderu</p>
+                    <p class="text-slate-400 mt-0.5 leading-relaxed">Pliki <code class="font-mono text-cyan-300">dane_bdl_qgis.csv</code> i <code class="font-mono text-cyan-300">dane_bdl_qgis.csvt</code> muszą leżeć obok siebie.</p>
+                  </div>
+                </li>
+                <li class="flex gap-3">
+                  <span class="w-6 h-6 rounded-full bg-cyan-500 text-slate-950 font-extrabold flex items-center justify-center shrink-0">2</span>
+                  <div>
+                    <p class="font-bold text-white">Przeciągnij plik .csv (lub .xlsx) do okna QGIS</p>
+                    <p class="text-slate-400 mt-0.5 leading-relaxed">Zarówno paczka CSV+CSVT, jak i plik Excel <code class="font-mono text-emerald-300">.xlsx</code> mają wymuszony typ <strong>String / @</strong> — zero wiodące (np. <code class="font-mono text-emerald-300">0606011</code>) nigdy nie zostanie ucięte.</p>
+                  </div>
+                </li>
+                <li class="flex gap-3">
+                  <span class="w-6 h-6 rounded-full bg-cyan-500 text-slate-950 font-extrabold flex items-center justify-center shrink-0">3</span>
+                  <div>
+                    <p class="font-bold text-white">Ustaw Złączenie (Join) na warstwie gmin PRG</p>
+                    <p class="text-slate-400 mt-0.5 leading-relaxed">Prawy przycisk na warstwie gmin → <strong>Właściwości → Złączenia (+)</strong> → Pole docelowe (PRG): <code class="font-mono font-bold text-emerald-300">JPT_KOD_JE</code> = Pole złączenia (BDL): <code class="font-mono font-bold text-cyan-300" id="cheat-teryt-col">kod</code>.</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="mt-5 p-3 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
+              <strong class="text-emerald-400">Wskazówka:</strong> Po złączeniu wyeksportuj warstwę jako <strong>GeoPackage (.gpkg)</strong> — zachowasz pełne polskie znaki, nazwy kolumn powyżej 10 znaków oraz wszystkie obliczone wskaźniki.
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL WERYFIKACJI EKSPORTU (FIRST 5 ROWS EXACT CELL INSPECTION) -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 shadow-lg overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="microscope" class="w-4 h-4 text-emerald-400"></i>
+                Panel weryfikacji eksportu — pierwsze 5 wierszy dokładnie tak, jak zostaną zapisane
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Każdy rekord TERYT pokazuje dokładną wartość tekstową, długość znaków oraz typ obiektu komórki SheetJS (<code class="font-mono text-emerald-300">t="s" / z="@"</code>).</p>
+            </div>
+            <span id="verify-target-badge" class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"></span>
+          </div>
+          <div id="export-verification-wrap" class="overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Container (No alert()/confirm() anywhere) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ===================================================================
+      // 1. GLOBAL APPLICATION STATE
+      // ===================================================================
+      const state = {
+        activeStep: 1,
+        rawSource: {
+          type: 'none', // 'none' | 'csv' | 'xlsx' | 'paste' | 'demo'
+          fileName: '',
+          arrayBuffer: null,
+          rawText: null,
+          workbook: null,
+          sheets: [],
+          selectedSheet: ''
+        },
+        importConfig: {
+          encoding: 'utf-8',
+          delimiter: 'auto',
+          skipRows: 0
+        },
+        rawData: {
+          headers: [],
+          rows: []
+        },
+        diagnostics: {
+          missingLeadingZeros: 0,
+          decimalCommas: 0,
+          thousandSpaces: 0,
+          gusNullMarkers: 0,
+          longHeaders: 0
+        },
+        cleanConfig: {
+          terytColIndex: -1,
+          terytTargetLength: 7,
+          terytAddDerived: true,
+          fixNumbers: true,
+          fixGusNulls: true,
+          headerPreset: 'qgis', // 'original' | 'qgis' | 'shp'
+          columns: [] // { origIndex, origName, cleanName, included, typeOverride: null | 'String' | 'Real' | 'Integer', detectedType }
+        },
+        derivedIndicators: [], // { id, mode, colA, colB, multiplier, name, createDiff, diffName, formulaDesc }
+        processed: {
+          columns: [], // { key, origIndex, origName, type, isTeryt, isTerytDerived, isDerived, formulaDesc }
+          rows: []
+        },
+        calcMode: 'ratio', // 'ratio' | 'dynamics' | 'index'
+        step4: {
+          classCol: '',
+          classMethod: 'jenks',
+          classCount: 5,
+          colorRamp: 'Blues',
+          chartType: 'bar', // 'bar' | 'scatter' | 'compare'
+          chartLabelCol: '',
+          chartValCol: '',
+          chartScatterX: '',
+          chartScatterY: '',
+          chartCmpA: '',
+          chartCmpB: '',
+          chartCmpSort: true,
+          chartHighlightUnit: '',
+          chartSortDesc: true,
+          chartShowMean: true,
+          chartTitle: '',
+          chartYLabel: '',
+          statsCol: '',
+          lastBreaksSummary: ''
+        }
+      };
+
+      let mainChartInstance = null;
+
+      // Valid Polish 2-digit voivodeship codes (even numbers 02..32)
+      const VALID_WOJ_CODES = new Set([
+        '02', '04', '06', '08', '10', '12', '14', '16',
+        '18', '20', '22', '24', '26', '28', '30', '32'
+      ]);
+
+      // 7th digit Polish TERYT municipality type dictionary
+      const GMINA_TYPE_MAP = {
+        '1': '1 - miejska',
+        '2': '2 - wiejska',
+        '3': '3 - miejsko-wiejska',
+        '4': '4 - miasto w gm. m-w',
+        '5': '5 - obszar wiejski w gm. m-w',
+        '8': '8 - dzielnica',
+        '9': '9 - delegatura'
+      };
+
+      // ColorBrewer & Cartographic Palettes
+      const COLOR_RAMPS = {
+        Blues:  ['#eff3ff', '#c6dbef', '#9ecae1', '#6baed6', '#4292c6', '#2171b5', '#084594'],
+        YlOrRd: ['#ffffb2', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#b10026'],
+        Viridis:['#fde725', '#90d743', '#35b779', '#21918c', '#31688e', '#443983', '#440154'],
+        RdYlGn: ['#d73027', '#f46d43', '#fdae61', '#fee08b', '#a6d96a', '#66bd63', '#1a9850'],
+        PuBuGn: ['#f6eff7', '#d0d1e6', '#a6bddb', '#67a9cf', '#3690c0', '#02818a', '#016450']
+      };
+
+      // Realistic Dirty Demo Dataset: Powiat krasnostawski (10 gmin, 2019 & 2024)
+      const DEMO_BDL_HEADERS = [
+        'Kod',
+        'Nazwa',
+        'ludność ogółem;2024;[osoba]',
+        'powierzchnia;2024;[km2]',
+        'sieć wodociągowa;długość czynnej sieci;2019;[km]',
+        'sieć wodociągowa;długość czynnej sieci;2024;[km]',
+        'sieć kanalizacyjna;długość czynnej sieci;2019;[km]',
+        'sieć kanalizacyjna;długość czynnej sieci;2024;[km]'
+      ];
+
+      const DEMO_BDL_ROWS = [
+        ['606011', 'm. Krasnystaw',            '17 890', '42,13',  '91,2',  '98,4',  '78,5', '86,2'],
+        ['606022', 'Fajsławice',               '4 310',  '70,69',  '83,1',  '88,6',  '18,4', '24,9'],
+        ['606032', 'Gorzków',                  '3 340',  '96,19',  '110,5', '119,8', '14,2', '21,5'],
+        ['606043', 'Izbica',                   '7 960',  '138,66', '144,2', '156,7', '31,6', '42,8'],
+        ['606052', 'Krasnystaw (gm. wiejska)', '8 540',  '150,96', '175,0', '189,3', '29,4', '39,7'],
+        ['606062', 'Kraśniczyn',               '3 590',  '110,02', '-',     '71,2',  'x',    '12,4'],
+        ['606072', 'Łopiennik Górny',          '3 815',  '106,25', '93,8',  '101,4', '21,0', '28,6'],
+        ['606082', 'Rudnik',                   '3 025',  '88,40',  '72,4',  '78,9',  '-',    '15,8'],
+        ['606092', 'Siennica Różana',          '4 010',  '98,37',  '87,3',  '96,1',  '24,8', '33,4'],
+        ['606102', 'Żółkiewka',                '5 120',  '130,01', '121,6', '134,5', '22,5', '31,9']
+      ];
+
+      // ===================================================================
+      // 2. UTILITY FUNCTIONS (TOASTS, CLIPBOARD, FORMATTING, SANITIZATION)
+      // ===================================================================
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'bg-slate-900 text-emerald-200 border-emerald-500',
+          info: 'bg-slate-900 text-cyan-200 border-cyan-500',
+          error: 'bg-rose-950 text-rose-200 border-rose-500'
+        };
+        const iconName = type === 'error' ? 'alert-circle' : (type === 'info' ? 'info' : 'check-circle-2');
+        toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border border-l-4 shadow-xl text-xs font-medium max-w-sm transition-all duration-300 ${styles[type] || styles.success}`;
+        toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+        container.appendChild(toast);
+        lucide.createIcons({ nodes: [toast] });
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 3400);
+      }
+
+      // Reliable clipboard copy inside sandboxed iframes using execCommand('copy')
+      function copyToClipboard(text, successMsg = 'Skopiowano do schowka!') {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, ta.value.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) {
+            showToast(successMsg, 'success');
+            return true;
+          }
+          showToast('Nie udało się skopiować automatycznie — użyj Ctrl+C.', 'error');
+          return false;
+        } catch (err) {
+          console.error('Clipboard copy failed:', err);
+          showToast('Błąd kopiowania do schowka.', 'error');
+          return false;
+        }
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function removePolishChars(str) {
+        const map = {
+          'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z',
+          'Ą': 'A', 'Ć': 'C', 'Ę': 'E', 'Ł': 'L', 'Ń': 'N', 'Ó': 'O', 'Ś': 'S', 'Ź': 'Z', 'Ż': 'Z'
+        };
+        return String(str).replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, ch => map[ch] || ch);
+      }
+
+      function formatHeaderName(rawName, preset, existingSet, isTeryt = false) {
+        const base = String(rawName || 'kolumna').trim();
+
+        if (preset === 'original') {
+          const name = base || 'kolumna';
+          let unique = name;
+          let i = 2;
+          while (existingSet.has(unique)) unique = `${name}_${i++}`;
+          existingSet.add(unique);
+          return unique;
+        }
+
+        if (isTeryt && preset !== 'original') {
+          let name = 'teryt';
+          let unique = name;
+          let i = 2;
+          while (existingSet.has(unique)) unique = `${name}_${i++}`;
+          existingSet.add(unique);
+          return unique;
+        }
+
+        let clean = removePolishChars(base)
+          .toLowerCase()
+          .replace(/\[%\]/g, ' proc ')
+          .replace(/[\[\]()]/g, ' ')
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .replace(/_+/g, '_');
+
+        if (!clean) clean = 'kol';
+        if (/^[0-9]/.test(clean)) clean = 'k_' + clean;
+
+        if (preset === 'qgis') {
+          if (clean.length > 36) {
+            const yearMatch = clean.match(/_(19|20)\d{2}/);
+            const parts = clean.split('_').filter(Boolean);
+            const shortParts = parts.slice(0, 3);
+            if (yearMatch && !shortParts.includes(yearMatch[0].slice(1))) {
+              shortParts.push(yearMatch[0].slice(1));
+            }
+            clean = shortParts.join('_').slice(0, 36);
+          }
+          let unique = clean;
+          let i = 2;
+          while (existingSet.has(unique)) unique = `${clean}_${i++}`;
+          existingSet.add(unique);
+          return unique;
+        }
+
+        if (preset === 'shp') {
+          const yearMatch = clean.match(/(20\d{2}|19\d{2})/);
+          const yr = yearMatch ? yearMatch[1].slice(2) : '';
+          const stem = clean.replace(/(20\d{2}|19\d{2})/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '');
+          const parts = stem.split('_').filter(Boolean);
+          let shortName = parts.length >= 2
+            ? parts[0].slice(0, 4) + '_' + parts[1].slice(0, 3)
+            : (parts[0] || 'kol').slice(0, 8);
+          if (yr) {
+            shortName = shortName.slice(0, 10 - yr.length - 1) + '_' + yr;
+          }
+          shortName = shortName.replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 10);
+          if (!shortName) shortName = 'kol';
+
+          let unique = shortName;
+          let idx = 2;
+          while (existingSet.has(unique)) {
+            const suffix = `_${idx++}`;
+            unique = shortName.slice(0, 10 - suffix.length) + suffix;
+          }
+          existingSet.add(unique);
+          return unique;
+        }
+
+        return clean;
+      }
+
+      function formatNumberPL(num, decimals = 2) {
+        if (num === null || num === undefined || Number.isNaN(num)) return '—';
+        return Number(num).toLocaleString('pl-PL', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function formatNumberDot(num, decimals = 2) {
+        if (num === null || num === undefined || Number.isNaN(num)) return '—';
+        return Number(num).toFixed(decimals);
+      }
+
+      // ===================================================================
+      // 3. BULLETPROOF TERYT REPAIR ENGINE (STRING-ONLY, NEVER NUMBER!)
+      // ===================================================================
+
+      /**
+       * Normalizes raw TERYT input strictly as String:
+       * 1. Convert to String & trim whitespace
+       * 2. Remove Excel floating-point tail (/[\.,]0+$/) e.g., "606011.0" -> "606011"
+       * 3. Remove all non-digit characters (/\D/g)
+       * 4. Handle 11-digit BDL codes (12-digit with dropped leading zero) -> pad to 12 first
+       * 5. Recover canonical 7-digit teryt7 for derived columns (TERYT_WOJ, TERYT_POW, TYP_GMINY)
+       * 6. For target length N (7, 6, 4, 2): padStart(N, '0') if shorter, slice(0, N) if longer.
+       *    (If input is a 6-digit municipality code with dropped leading zero like "606011",
+       *    canonical 7-digit recovery ensures "0606" for N=4 and "06" for N=2 too!)
+       */
+      function repairTerytCode(rawVal, targetLength = 7) {
+        if (rawVal === null || rawVal === undefined) {
+          return { code: '', teryt7: '', woj: '', pow: '', typ: '' };
+        }
+
+        // Step 1-3: String conversion, strip Excel .0/,0 tail, strip all non-digits
+        let str = String(rawVal).trim();
+        str = str.replace(/[\.,]0+$/, '');
+        str = str.replace(/\D/g, '');
+
+        if (!str) {
+          return { code: '', teryt7: '', woj: '', pow: '', typ: '' };
+        }
+
+        // Handle 11-digit BDL code (12-digit code that lost leading zero in Excel)
+        if (str.length === 11 && !VALID_WOJ_CODES.has(str.slice(0, 2)) && VALID_WOJ_CODES.has('0' + str[0])) {
+          str = '0' + str;
+        }
+
+        const N = parseInt(targetLength, 10) || 7;
+
+        // Compute canonical 7-digit code for derived columns (TERYT_WOJ, TERYT_POW, TYP_GMINY)
+        let teryt7 = str;
+        if (teryt7.length < 7) {
+          teryt7 = teryt7.padStart(7, '0');
+        } else if (teryt7.length > 7) {
+          teryt7 = teryt7.slice(0, 7);
+        }
+
+        // Compute exact target N-character code
+        let code = str;
+        // Special safeguard: if input is 6-digit municipality code with dropped leading zero (e.g. "606011")
+        // and target N is 6, 4, or 2, recover the leading zero first so slicing produces "060601" / "0606" / "06"
+        if (code.length === 6 && N < 7 && !VALID_WOJ_CODES.has(code.slice(0, 2)) && VALID_WOJ_CODES.has('0' + code[0])) {
+          code = ('0' + code).slice(0, N);
+        } else if (code.length < N) {
+          code = code.padStart(N, '0');
+        } else if (code.length > N) {
+          code = code.slice(0, N);
+        }
+
+        // Derived TERYT columns (strictly String, always preserving leading zero!)
+        const woj = teryt7.slice(0, 2);
+        const pow = teryt7.slice(0, 4);
+        const digit7 = teryt7.charAt(6);
+        const typ = GMINA_TYPE_MAP[digit7] || digit7;
+
+        return {
+          code: String(code),
+          teryt7: String(teryt7),
+          woj: String(woj),
+          pow: String(pow),
+          typ: String(typ)
+        };
+      }
+
+      // ===================================================================
+      // 4. FILE PARSING, ENCODING & DEMO LOADING (STEP 1)
+      // ===================================================================
+      function handleFileUpload(file) {
+        if (!file) return;
+        const ext = file.name.split('.').pop().toLowerCase();
+        state.rawSource.fileName = file.name;
+        document.getElementById('loaded-filename').textContent = `Wczytano plik: ${file.name}`;
+        document.getElementById('loaded-filename').classList.remove('hidden');
+
+        const reader = new FileReader();
+        reader.onerror = () => showToast('Błąd odczytu pliku.', 'error');
+
+        if (ext === 'xlsx' || ext === 'xls') {
+          reader.onload = (e) => {
+            try {
+              const data = new Uint8Array(e.target.result);
+              // Read formatted strings to preserve leading zeros if present
+              const wb = XLSX.read(data, { type: 'array', raw: false });
+              state.rawSource.type = 'xlsx';
+              state.rawSource.arrayBuffer = e.target.result;
+              state.rawSource.workbook = wb;
+              state.rawSource.sheets = wb.SheetNames;
+              state.rawSource.selectedSheet = wb.SheetNames[0] || '';
+              state.importConfig.skipRows = 0;
+              document.getElementById('input-skip-rows').value = 0;
+
+              updateImportSettingsUI();
+              parseCurrentSource();
+              showToast(`Wczytano plik Excel: ${file.name}`, 'success');
+            } catch (err) {
+              console.error(err);
+              showToast('Nie udało się odczytać pliku Excel.', 'error');
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          reader.onload = (e) => {
+            state.rawSource.type = 'csv';
+            state.rawSource.arrayBuffer = e.target.result;
+            state.rawSource.workbook = null;
+            state.rawSource.sheets = [];
+            state.importConfig.skipRows = 0;
+            document.getElementById('input-skip-rows').value = 0;
+
+            updateImportSettingsUI();
+            parseCurrentSource();
+            showToast(`Wczytano plik CSV: ${file.name}`, 'success');
+          };
+          reader.readAsArrayBuffer(file);
+        }
+      }
+
+      function loadPastedData(text) {
+        if (!text || !text.trim()) {
+          showToast('Wklej najpierw tabelę w pole tekstowe.', 'error');
+          return;
+        }
+        state.rawSource.type = 'paste';
+        state.rawSource.fileName = 'wklejone_dane_bdl';
+        state.rawSource.rawText = text;
+        state.rawSource.arrayBuffer = null;
+        state.rawSource.workbook = null;
+        state.rawSource.sheets = [];
+        state.importConfig.skipRows = 0;
+        document.getElementById('input-skip-rows').value = 0;
+        document.getElementById('loaded-filename').textContent = 'Źródło: Dane wklejone ze schowka (Ctrl+V)';
+        document.getElementById('loaded-filename').classList.remove('hidden');
+
+        updateImportSettingsUI();
+        parseCurrentSource();
+        showToast('Przetworzono wklejone dane ze schowka!', 'success');
+      }
+
+      function loadDemoDataset() {
+        state.rawSource.type = 'demo';
+        state.rawSource.fileName = 'demo_powiat_krasnostawski_2019_2024.csv';
+        state.rawSource.arrayBuffer = null;
+        state.rawSource.workbook = null;
+        state.rawSource.sheets = [];
+        state.importConfig.skipRows = 0;
+        document.getElementById('input-skip-rows').value = 0;
+        document.getElementById('loaded-filename').textContent = 'Źródło: Demo BDL — Powiat krasnostawski (10 gmin, lata 2019 i 2024)';
+        document.getElementById('loaded-filename').classList.remove('hidden');
+
+        state.derivedIndicators = [];
+        updateImportSettingsUI();
+        parseCurrentSource();
+        showToast('Załadowano demo BDL (Powiat krasnostawski — 10 gmin). Kody TERYT naprawione na 7 znaków!', 'success');
+      }
+
+      function updateImportSettingsUI() {
+        const isXlsx = state.rawSource.type === 'xlsx';
+        const isCsv = state.rawSource.type === 'csv';
+        document.getElementById('excel-sheet-wrap').classList.toggle('hidden', !isXlsx);
+        if (isXlsx) {
+          const sel = document.getElementById('select-sheet');
+          sel.innerHTML = state.rawSource.sheets
+            .map(s => `<option value="${escapeHtml(s)}" ${s === state.rawSource.selectedSheet ? 'selected' : ''}>${escapeHtml(s)}</option>`)
+            .join('');
+        }
+        document.getElementById('csv-encoding-wrap').classList.toggle('hidden', isXlsx || state.rawSource.type === 'demo');
+        document.getElementById('csv-delimiter-wrap').classList.toggle('hidden', isXlsx || state.rawSource.type === 'demo');
+      }
+
+      function parseCurrentSource() {
+        let matrix = [];
+        const skip = Math.max(0, Math.min(15, parseInt(state.importConfig.skipRows, 10) || 0));
+
+        try {
+          if (state.rawSource.type === 'demo') {
+            matrix = [DEMO_BDL_HEADERS.slice(), ...DEMO_BDL_ROWS.map(r => r.slice())];
+          } else if (state.rawSource.type === 'xlsx' && state.rawSource.workbook) {
+            const sheet = state.rawSource.workbook.Sheets[state.rawSource.selectedSheet];
+            matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
+          } else if (state.rawSource.type === 'csv' && state.rawSource.arrayBuffer) {
+            const decoder = new TextDecoder(state.importConfig.encoding);
+            const text = decoder.decode(state.rawSource.arrayBuffer);
+            const cfg = { skipEmptyLines: 'greedy' };
+            if (state.importConfig.delimiter !== 'auto') cfg.delimiter = state.importConfig.delimiter;
+            matrix = (Papa.parse(text, cfg).data) || [];
+          } else if (state.rawSource.type === 'paste' && state.rawSource.rawText) {
+            const cfg = { skipEmptyLines: 'greedy' };
+            if (state.importConfig.delimiter !== 'auto') cfg.delimiter = state.importConfig.delimiter;
+            matrix = (Papa.parse(state.rawSource.rawText.trim(), cfg).data) || [];
+          } else {
+            return;
+          }
+
+          matrix = matrix.filter(row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== ''));
+          if (skip > 0 && skip < matrix.length) matrix = matrix.slice(skip);
+
+          if (!matrix.length) {
+            state.rawData = { headers: [], rows: [] };
+            renderAll();
+            return;
+          }
+
+          const maxCols = Math.max(...matrix.map(r => r.length));
+          const rawHeaders = [];
+          for (let c = 0; c < maxCols; c++) {
+            const h = String(matrix[0][c] ?? '').trim();
+            rawHeaders.push(h || `Kolumna_${c + 1}`);
+          }
+
+          const rawRows = matrix.slice(1).map(r => {
+            const arr = [];
+            for (let c = 0; c < maxCols; c++) {
+              arr.push(r[c] !== undefined && r[c] !== null ? String(r[c]) : '');
+            }
+            return arr;
+          });
+
+          state.rawData = { headers: rawHeaders, rows: rawRows };
+          state.derivedIndicators = [];
+
+          runDiagnostics();
+          initCleanConfigFromRaw();
+          recomputeProcessedData();
+          syncStep4Defaults();
+          renderAll();
+        } catch (err) {
+          console.error('Parse error:', err);
+          showToast('Wystąpił błąd podczas parsowania danych.', 'error');
+        }
+      }
+
+      // ===================================================================
+      // 5. DIAGNOSTICS & CLEANING ENGINE (STEPS 1-3)
+      // ===================================================================
+      function detectTerytColumn(headers, rows) {
+        for (let i = 0; i < headers.length; i++) {
+          if (/^(kod|teryt|kod_teryt|jpt_kod_je|kod_gminy|id_teryt)$/i.test(headers[i].trim()) ||
+              /teryt|jpt_kod|kod/i.test(headers[i])) {
+            return i;
+          }
+        }
+        for (let c = 0; c < headers.length; c++) {
+          let hits = 0;
+          const sample = rows.slice(0, 15);
+          sample.forEach(r => {
+            const v = String(r[c] ?? '').trim().replace(/[\.,]0+$/, '');
+            if (/^\d{6,7}$/.test(v) || /^\d{11,12}$/.test(v)) hits++;
+          });
+          if (sample.length > 0 && hits / sample.length >= 0.7) return c;
+        }
+        return -1;
+      }
+
+      function runDiagnostics() {
+        const d = {
+          missingLeadingZeros: 0,
+          decimalCommas: 0,
+          thousandSpaces: 0,
+          gusNullMarkers: 0,
+          longHeaders: 0
+        };
+        const { headers, rows } = state.rawData;
+        const terytIdx = detectTerytColumn(headers, rows);
+
+        headers.forEach(h => {
+          if (h.length > 20 || h.includes(';')) d.longHeaders++;
+        });
+
+        rows.forEach(row => {
+          row.forEach((cell, idx) => {
+            const s = String(cell ?? '').trim();
+            if (!s) return;
+            if (idx === terytIdx) {
+              const digits = s.replace(/[\.,]0+$/, '').replace(/\D/g, '');
+              if (digits.length === 6 || digits.length === 3 || digits.length === 1 || digits.length === 11) {
+                d.missingLeadingZeros++;
+              }
+            } else {
+              if (/^(-|–|—|x|X|\.|brak|b\.d\.)$/i.test(s)) {
+                d.gusNullMarkers++;
+              } else {
+                if (/^-?[\d\s\u00A0]+,\d+$/.test(s)) d.decimalCommas++;
+                if (/^-?\d{1,3}([\s\u00A0]\d{3})+([.,]\d+)?$/.test(s)) d.thousandSpaces++;
+              }
+            }
+          });
+        });
+        state.diagnostics = d;
+      }
+
+      function initCleanConfigFromRaw() {
+        const { headers, rows } = state.rawData;
+        const terytIdx = detectTerytColumn(headers, rows);
+        state.cleanConfig.terytColIndex = terytIdx;
+
+        const usedNames = new Set();
+        state.cleanConfig.columns = headers.map((h, idx) => ({
+          origIndex: idx,
+          origName: h,
+          cleanName: formatHeaderName(h, state.cleanConfig.headerPreset, usedNames, idx === terytIdx),
+          included: true,
+          typeOverride: null,
+          detectedType: 'String'
+        }));
+      }
+
+      function applyHeaderPreset(preset) {
+        state.cleanConfig.headerPreset = preset;
+        const usedNames = new Set();
+        state.cleanConfig.columns.forEach(col => {
+          const isTeryt = col.origIndex === state.cleanConfig.terytColIndex;
+          col.cleanName = formatHeaderName(col.origName, preset, usedNames, isTeryt);
+        });
+        recomputeProcessedData();
+        syncStep4Defaults();
+        renderStep2();
+        renderStep3();
+        renderStep4();
+        renderStep5();
+      }
+
+      function cleanNonTerytCell(rawVal, cfg) {
+        if (rawVal === null || rawVal === undefined) return null;
+        const s = String(rawVal).trim();
+        if (s === '') return null;
+
+        if (cfg.fixGusNulls && /^(-|–|—|x|X|\.|brak|b\.d\.|n\/a|null)$/i.test(s)) {
+          return null;
+        }
+
+        if (cfg.fixNumbers) {
+          let candidate = s.replace(/[\s\u00A0\u202F]+/g, '');
+          if (/^-?\d+,\d+$/.test(candidate)) {
+            candidate = candidate.replace(',', '.');
+          }
+          if (/^-?\d+(\.\d+)?$/.test(candidate)) {
+            const num = Number(candidate);
+            if (Number.isFinite(num)) return num;
+          }
+        } else if (/^-?\d+(\.\d+)?$/.test(s)) {
+          const num = Number(s);
+          if (Number.isFinite(num)) return num;
+        }
+
+        return s;
+      }
+
+      function recomputeProcessedData() {
+        const { rows } = state.rawData;
+        const cfg = state.cleanConfig;
+
+        if (!rows.length) {
+          state.processed = { columns: [], rows: [] };
+          updateHeaderCounters();
+          return;
+        }
+
+        const activeCols = cfg.columns.filter(c => c.included);
+        const colValuesMap = {};
+
+        // Step A: Clean values per active column; TERYT is ALWAYS String!
+        activeCols.forEach(col => {
+          const isTeryt = col.origIndex === cfg.terytColIndex;
+          let hasNonNull = false;
+          let allNumeric = true;
+          let allInteger = true;
+
+          const vals = rows.map(r => {
+            const raw = r[col.origIndex];
+            if (isTeryt) {
+              const repaired = repairTerytCode(raw, cfg.terytTargetLength);
+              return repaired.code === '' ? null : String(repaired.code);
+            }
+            const cleaned = cleanNonTerytCell(raw, cfg);
+            if (cleaned !== null) {
+              hasNonNull = true;
+              if (typeof cleaned !== 'number') {
+                allNumeric = false;
+                allInteger = false;
+              } else if (!Number.isInteger(cleaned)) {
+                allInteger = false;
+              }
+            }
+            return cleaned;
+          });
+
+          if (isTeryt) {
+            col.detectedType = 'String';
+            col.typeOverride = 'String'; // Lock TERYT strictly to String
+          } else if (hasNonNull && allNumeric) {
+            col.detectedType = allInteger ? 'Integer' : 'Real';
+          } else {
+            col.detectedType = 'String';
+          }
+
+          colValuesMap[col.origIndex] = vals;
+        });
+
+        // Step B: Assemble final columns metadata
+        const finalColumns = [];
+        const usedKeys = new Set();
+
+        activeCols.forEach(col => {
+          let key = (col.cleanName || `kol_${col.origIndex + 1}`).trim();
+          if (!key) key = `kol_${col.origIndex + 1}`;
+          let uniqKey = key;
+          let idx = 2;
+          while (usedKeys.has(uniqKey)) uniqKey = `${key}_${idx++}`;
+          usedKeys.add(uniqKey);
+
+          const isTeryt = col.origIndex === cfg.terytColIndex;
+          const finalType = isTeryt ? 'String' : (col.typeOverride || col.detectedType);
+
+          finalColumns.push({
+            key: uniqKey,
+            origIndex: col.origIndex,
+            origName: col.origName,
+            type: finalType,
+            isTeryt,
+            isTerytDerived: false,
+            isDerived: false,
+            formulaDesc: isTeryt ? `Klucz TERYT (${cfg.terytTargetLength} zn., String / @)` : ''
+          });
+        });
+
+        // Derived TERYT columns (ALWAYS String / @)
+        const addTerytDerived = cfg.terytAddDerived && cfg.terytColIndex >= 0;
+        if (addTerytDerived) {
+          [
+            { key: 'TERYT_WOJ', origName: 'Kod województwa (2 zn. z TERYT)', desc: 'teryt7.slice(0, 2) — String (@)' },
+            { key: 'TERYT_POW', origName: 'Kod powiatu (4 zn. z TERYT)', desc: 'teryt7.slice(0, 4) — String (@)' },
+            { key: 'TYP_GMINY', origName: 'Typ jednostki (7. cyfra TERYT)', desc: 'Słownik 7. cyfry TERYT — String (@)' }
+          ].forEach(d => {
+            if (!usedKeys.has(d.key)) {
+              usedKeys.add(d.key);
+              finalColumns.push({
+                key: d.key,
+                origIndex: -1,
+                origName: d.origName,
+                type: 'String',
+                isTeryt: false,
+                isTerytDerived: true,
+                isDerived: true,
+                formulaDesc: d.desc
+              });
+            }
+          });
+        }
+
+        // Assemble row objects
+        const finalRows = rows.map((rawRow, rIdx) => {
+          const obj = {};
+          finalColumns.forEach(fc => {
+            if (fc.origIndex >= 0) {
+              let val = colValuesMap[fc.origIndex][rIdx];
+              if (val !== null) {
+                if (fc.isTeryt || fc.type === 'String') {
+                  val = String(val);
+                } else if (fc.type === 'Integer' && typeof val === 'number') {
+                  val = Math.round(val);
+                } else if (fc.type === 'Real' && typeof val === 'string') {
+                  const n = Number(val.replace(',', '.'));
+                  val = Number.isFinite(n) ? n : null;
+                }
+              }
+              obj[fc.key] = val;
+            }
+          });
+
+          if (addTerytDerived) {
+            const rep = repairTerytCode(rawRow[cfg.terytColIndex], cfg.terytTargetLength);
+            obj['TERYT_WOJ'] = rep.woj ? String(rep.woj) : null;
+            obj['TERYT_POW'] = rep.pow ? String(rep.pow) : null;
+            obj['TYP_GMINY'] = rep.typ ? String(rep.typ) : null;
+          }
+          return obj;
+        });
+
+        // Step C: Apply User-Created Indicators (Step 3)
+        state.derivedIndicators.forEach(ind => {
+          const colAExists = finalColumns.some(c => c.key === ind.colA);
+          const colBExists = !ind.colB || finalColumns.some(c => c.key === ind.colB);
+          if (!colAExists || !colBExists) return;
+
+          if (ind.mode === 'ratio') {
+            finalColumns.push({
+              key: ind.name, origIndex: -1, origName: ind.name, type: 'Real',
+              isTeryt: false, isTerytDerived: false, isDerived: true, formulaDesc: ind.formulaDesc
+            });
+            finalRows.forEach(row => {
+              const a = row[ind.colA], b = row[ind.colB];
+              row[ind.name] = (typeof a === 'number' && typeof b === 'number' && b !== 0)
+                ? Number(((a / b) * ind.multiplier).toFixed(4))
+                : null;
+            });
+          } else if (ind.mode === 'dynamics') {
+            finalColumns.push({
+              key: ind.name, origIndex: -1, origName: ind.name, type: 'Real',
+              isTeryt: false, isTerytDerived: false, isDerived: true, formulaDesc: ind.formulaDesc
+            });
+            finalRows.forEach(row => {
+              const a = row[ind.colA], b = row[ind.colB];
+              row[ind.name] = (typeof a === 'number' && typeof b === 'number' && a !== 0)
+                ? Number((((b - a) / a) * 100).toFixed(2))
+                : null;
+            });
+            if (ind.createDiff && ind.diffName) {
+              finalColumns.push({
+                key: ind.diffName, origIndex: -1, origName: ind.diffName, type: 'Real',
+                isTeryt: false, isTerytDerived: false, isDerived: true,
+                formulaDesc: `Różnica bezwzględna: ${ind.colB} − ${ind.colA}`
+              });
+              finalRows.forEach(row => {
+                const a = row[ind.colA], b = row[ind.colB];
+                row[ind.diffName] = (typeof a === 'number' && typeof b === 'number')
+                  ? Number((b - a).toFixed(4))
+                  : null;
+              });
+            }
+          } else if (ind.mode === 'index') {
+            const validVals = finalRows.map(r => r[ind.colA]).filter(v => typeof v === 'number' && Number.isFinite(v));
+            const mean = validVals.length ? validVals.reduce((s, v) => s + v, 0) / validVals.length : 0;
+            finalColumns.push({
+              key: ind.name, origIndex: -1, origName: ind.name, type: 'Real',
+              isTeryt: false, isTerytDerived: false, isDerived: true, formulaDesc: ind.formulaDesc
+            });
+            finalRows.forEach(row => {
+              const a = row[ind.colA];
+              row[ind.name] = (typeof a === 'number' && mean !== 0)
+                ? Number(((a / mean) * 100).toFixed(2))
+                : null;
+            });
+          }
+        });
+
+        state.processed = { columns: finalColumns, rows: finalRows };
+        updateHeaderCounters();
+      }
+
+      function getNumericColumns() {
+        return state.processed.columns.filter(c => c.type === 'Real' || c.type === 'Integer');
+      }
+
+      function getStringColumns() {
+        return state.processed.columns.filter(c => c.type === 'String');
+      }
+
+      function updateHeaderCounters() {
+        const pill = document.getElementById('header-stats-pill');
+        const rCount = state.processed.rows.length;
+        const cCount = state.processed.columns.length;
+        if (rCount > 0) {
+          pill.classList.remove('hidden');
+          pill.classList.add('md:flex');
+          document.getElementById('hdr-rows').textContent = rCount;
+          document.getElementById('hdr-cols').textContent = cCount;
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+
+      function getTerytVerificationStats() {
+        const targetLen = state.cleanConfig.terytTargetLength;
+        const terytCol = state.processed.columns.find(c => c.isTeryt);
+        if (!terytCol || !state.processed.rows.length) {
+          return { found: false, targetLen, firstVal: '', firstLen: 0, validCount: 0, total: state.processed.rows.length, colKey: '' };
+        }
+        const total = state.processed.rows.length;
+        let validCount = 0;
+        let firstVal = '';
+        state.processed.rows.forEach((r, idx) => {
+          const val = r[terytCol.key];
+          const strVal = val === null || val === undefined ? '' : String(val);
+          if (idx === 0) firstVal = strVal;
+          if (typeof val === 'string' && strVal.length === targetLen) validCount++;
+        });
+        return {
+          found: true,
+          targetLen,
+          firstVal,
+          firstLen: firstVal.length,
+          validCount,
+          total,
+          colKey: terytCol.key
+        };
+      }
+
+      function updateTerytDiagnosticBanners() {
+        const stats = getTerytVerificationStats();
+        const pairs = [
+          { banner: 'step2-teryt-banner', text: 'step2-teryt-diag-text', badge: 'step2-teryt-count-badge' },
+          { banner: 'step5-teryt-banner', text: 'step5-teryt-diag-text', badge: 'step5-teryt-count-badge' }
+        ];
+
+        pairs.forEach(p => {
+          const bannerEl = document.getElementById(p.banner);
+          const textEl = document.getElementById(p.text);
+          const badgeEl = document.getElementById(p.badge);
+          if (!bannerEl || !textEl || !badgeEl) return;
+
+          if (!stats.found) {
+            bannerEl.className = 'rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3';
+            textEl.innerHTML = 'Nie wybrano kolumny TERYT — wybierz ją w Kroku 2, aby aktywować ochronę wiodących zer.';
+            badgeEl.textContent = 'Brak TERYT';
+            badgeEl.className = 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40';
+          } else {
+            const allOk = stats.validCount === stats.total;
+            bannerEl.className = allOk
+              ? 'rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3'
+              : 'rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3';
+            textEl.innerHTML = `Podgląd TERYT: <span class="text-cyan-300 font-bold">"${escapeHtml(stats.firstVal)}"</span> • Długość: <span class="text-emerald-300 font-bold">${stats.firstLen} znaków</span> • Typ w Excelu: <span class="text-emerald-300 font-bold">Tekst (@)</span> • Typ w QGIS: <span class="text-cyan-300 font-bold">String</span>`;
+            badgeEl.textContent = `${stats.validCount}/${stats.total} kodów ${stats.targetLen}-znakowych OK`;
+            badgeEl.className = allOk
+              ? 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
+              : 'px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40';
+          }
+        });
+      }
+
+      // ===================================================================
+      // 6. ALGORITHMS: FISHER-JENKS NATURAL BREAKS, STATS & PEARSON
+      // ===================================================================
+      function computeJenksBreaks(values, numClasses) {
+        const sorted = values.slice().sort((a, b) => a - b);
+        const n = sorted.length;
+        if (n === 0) return [];
+        if (n === 1) return [sorted[0], sorted[0]];
+
+        const uniqueVals = Array.from(new Set(sorted));
+        const k = Math.max(1, Math.min(numClasses, uniqueVals.length));
+        if (k === 1) return [sorted[0], sorted[n - 1]];
+
+        const lowerClassLimits = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0));
+        const varianceCombinations = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(Infinity));
+
+        for (let j = 1; j <= k; j++) {
+          lowerClassLimits[1][j] = 1;
+          varianceCombinations[1][j] = 0;
+        }
+
+        let variance = 0;
+        for (let l = 2; l <= n; l++) {
+          let sum = 0;
+          let sumSquares = 0;
+          let w = 0;
+
+          for (let m = 1; m <= l; m++) {
+            const lowerClassLimit = l - m + 1;
+            const val = sorted[lowerClassLimit - 1];
+            w++;
+            sum += val;
+            sumSquares += val * val;
+            variance = sumSquares - (sum * sum) / w;
+            if (variance < 0) variance = 0;
+
+            const i4 = lowerClassLimit - 1;
+            if (i4 !== 0) {
+              for (let j = 2; j <= k; j++) {
+                if (varianceCombinations[l][j] >= variance + varianceCombinations[i4][j - 1]) {
+                  lowerClassLimits[l][j] = lowerClassLimit;
+                  varianceCombinations[l][j] = variance + varianceCombinations[i4][j - 1];
+                }
+              }
+            }
+          }
+          lowerClassLimits[l][1] = 1;
+          varianceCombinations[l][1] = variance;
+        }
+
+        const breaks = new Array(k + 1).fill(0);
+        breaks[k] = sorted[n - 1];
+        breaks[0] = sorted[0];
+
+        let kClass = n;
+        for (let countNum = k; countNum >= 2; countNum--) {
+          const idx = lowerClassLimits[kClass][countNum] - 2;
+          breaks[countNum - 1] = sorted[Math.max(0, idx)];
+          kClass = lowerClassLimits[kClass][countNum] - 1;
+        }
+        return breaks;
+      }
+
+      function computeQuantileBreaks(values, numClasses) {
+        const sorted = values.slice().sort((a, b) => a - b);
+        const n = sorted.length;
+        if (n === 0) return [];
+        const k = Math.max(1, Math.min(numClasses, n));
+        const breaks = [sorted[0]];
+        for (let i = 1; i < k; i++) {
+          const pos = (i * (n - 1)) / k;
+          const lo = Math.floor(pos);
+          const hi = Math.ceil(pos);
+          const frac = pos - lo;
+          breaks.push(sorted[lo] + (sorted[hi] - sorted[lo]) * frac);
+        }
+        breaks.push(sorted[n - 1]);
+        return breaks;
+      }
+
+      function computeEqualIntervalBreaks(values, numClasses) {
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const k = Math.max(1, numClasses);
+        if (min === max) return [min, max];
+        const step = (max - min) / k;
+        const breaks = [];
+        for (let i = 0; i <= k; i++) {
+          breaks.push(i === k ? max : min + i * step);
+        }
+        return breaks;
+      }
+
+      function getPaletteColors(rampName, count) {
+        const ramp = COLOR_RAMPS[rampName] || COLOR_RAMPS.Blues;
+        if (count === ramp.length) return ramp.slice();
+        const result = [];
+        for (let i = 0; i < count; i++) {
+          const idx = Math.round((i / Math.max(1, count - 1)) * (ramp.length - 1));
+          result.push(ramp[idx]);
+        }
+        return result;
+      }
+
+      function computeBasicArrayStats(vals) {
+        if (!vals.length) return null;
+        const sorted = vals.slice().sort((a, b) => a - b);
+        const n = sorted.length;
+        const mean = sorted.reduce((a, b) => a + b, 0) / n;
+        const median = n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+        return { min: sorted[0], max: sorted[n - 1], mean, median, n };
+      }
+
+      function computeDescriptiveStats(colKey, labelKey) {
+        const items = [];
+        let nullCount = 0;
+        state.processed.rows.forEach((r, idx) => {
+          const v = r[colKey];
+          const label = labelKey && r[labelKey] != null ? String(r[labelKey]) : `Jednostka #${idx + 1}`;
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            items.push({ value: v, label });
+          } else {
+            nullCount++;
+          }
+        });
+        if (!items.length) return null;
+
+        items.sort((a, b) => a.value - b.value);
+        const n = items.length;
+        const minItem = items[0];
+        const maxItem = items[n - 1];
+        const mean = items.reduce((acc, it) => acc + it.value, 0) / n;
+        const median = n % 2 === 1
+          ? items[(n - 1) / 2].value
+          : (items[n / 2 - 1].value + items[n / 2].value) / 2;
+        const variance = items.reduce((acc, it) => acc + Math.pow(it.value - mean, 2), 0) / n;
+        const sd = Math.sqrt(variance);
+        const cv = mean !== 0 ? (sd / Math.abs(mean)) * 100 : 0;
+        const range = maxItem.value - minItem.value;
+        return { n, nullCount, minItem, maxItem, mean, median, sd, cv, range };
+      }
+
+      function computePearsonCorrelation(xVals, yVals) {
+        const n = xVals.length;
+        if (n < 2) return null;
+        const meanX = xVals.reduce((a, b) => a + b, 0) / n;
+        const meanY = yVals.reduce((a, b) => a + b, 0) / n;
+        let num = 0, denX = 0, denY = 0;
+        for (let i = 0; i < n; i++) {
+          const dx = xVals[i] - meanX;
+          const dy = yVals[i] - meanY;
+          num += dx * dy;
+          denX += dx * dx;
+          denY += dy * dy;
+        }
+        if (denX === 0 || denY === 0) return null;
+        const r = num / Math.sqrt(denX * denY);
+        const r2 = r * r;
+        const slope = num / denX;
+        const intercept = meanY - slope * meanX;
+        return { r, r2, slope, intercept, n };
+      }
+
+      // ===================================================================
+      // 7. RENDERING FUNCTIONS FOR ALL 5 STEPS
+      // ===================================================================
+      function renderAll() {
+        renderNavigation();
+        renderStep1();
+        renderStep2();
+        renderStep3();
+        renderStep4();
+        renderStep5();
+        lucide.createIcons();
+      }
+
+      function renderNavigation() {
+        document.querySelectorAll('.step-tab').forEach(btn => {
+          const step = parseInt(btn.dataset.step, 10);
+          const isActive = step === state.activeStep;
+          const badge = btn.querySelector('.step-badge');
+          if (isActive) {
+            btn.className = 'step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer border bg-cyan-500/15 text-cyan-200 border-cyan-500/40 shadow-sm';
+            badge.className = 'step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold bg-cyan-400 text-slate-950';
+          } else {
+            btn.className = 'step-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer border bg-transparent text-slate-400 border-transparent hover:bg-slate-800 hover:text-slate-100';
+            badge.className = 'step-badge w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold bg-slate-800 text-slate-300';
+          }
+        });
+
+        document.querySelectorAll('.step-panel').forEach(panel => {
+          const stepNum = parseInt(panel.id.replace('step-', ''), 10);
+          panel.classList.toggle('hidden', stepNum !== state.activeStep);
+        });
+      }
+
+      // --- RENDER STEP 1 ---
+      function renderStep1() {
+        const { headers, rows } = state.rawData;
+        const hasData = headers.length > 0 && rows.length > 0;
+        document.getElementById('btn-goto-step2').classList.toggle('hidden', !hasData);
+
+        const banner = document.getElementById('diagnostics-banner');
+        const list = document.getElementById('diagnostics-list');
+        if (hasData) {
+          const d = state.diagnostics;
+          const issues = [];
+          if (d.missingLeadingZeros > 0) issues.push(`Ucięte zera wiodące w TERYT (${d.missingLeadingZeros} szt.) — do naprawy`);
+          if (d.decimalCommas > 0) issues.push(`Przecinki dziesiętne (${d.decimalCommas} komórek)`);
+          if (d.thousandSpaces > 0) issues.push(`Spacje w liczbach (${d.thousandSpaces} komórek)`);
+          if (d.gusNullMarkers > 0) issues.push(`Znaki braku danych GUS (-, x) (${d.gusNullMarkers} komórek)`);
+          if (d.longHeaders > 0) issues.push(`Długie nagłówki BDL (${d.longHeaders} kolumn)`);
+
+          if (issues.length > 0) {
+            banner.classList.remove('hidden');
+            list.innerHTML = issues.map(msg =>
+              `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-950/90 border border-amber-500/40 text-amber-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>${escapeHtml(msg)}
+              </span>`
+            ).join('');
+          } else {
+            banner.classList.add('hidden');
+          }
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        const meta = document.getElementById('raw-preview-meta');
+        const wrap = document.getElementById('raw-table-wrap');
+        if (!hasData) {
+          meta.textContent = 'Brak wczytanych danych';
+          wrap.innerHTML = `<div class="p-10 text-center text-sm text-slate-500">Wczytaj plik CSV/XLSX, wklej tabelę albo kliknij <strong class="text-cyan-400">„Załaduj dane demo BDL”</strong>, aby rozpocząć.</div>`;
+          return;
+        }
+
+        const previewRows = rows.slice(0, 50);
+        meta.textContent = `Wyświetlono ${previewRows.length} z ${rows.length} wierszy × ${headers.length} kolumn`;
+
+        let html = '<table class="w-full text-left border-collapse text-xs">';
+        html += '<thead class="sticky top-0 bg-slate-950 border-b border-slate-800 z-10"><tr>';
+        html += '<th class="py-2.5 px-3 font-mono text-slate-500 w-10 text-right">#</th>';
+        headers.forEach(h => {
+          html += `<th class="py-2.5 px-3 font-semibold text-slate-300 whitespace-nowrap max-w-[240px] truncate" title="${escapeHtml(h)}">${escapeHtml(h)}</th>`;
+        });
+        html += '</tr></thead><tbody class="divide-y divide-slate-800/70 font-mono">';
+        previewRows.forEach((row, idx) => {
+          html += `<tr class="hover:bg-slate-800/40">`;
+          html += `<td class="py-2 px-3 text-slate-500 text-right">${idx + 1}</td>`;
+          row.forEach(cell => {
+            html += `<td class="py-2 px-3 text-slate-300 whitespace-nowrap">${escapeHtml(cell)}</td>`;
+          });
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+      }
+
+      // --- RENDER STEP 2 ---
+      function renderStep2() {
+        const hasData = state.rawData.rows.length > 0;
+        document.getElementById('step2-empty').classList.toggle('hidden', hasData);
+        document.getElementById('step2-content').classList.toggle('hidden', !hasData);
+        if (!hasData) return;
+
+        const cfg = state.cleanConfig;
+        updateTerytDiagnosticBanners();
+
+        const terytSel = document.getElementById('select-teryt-col');
+        let opts = `<option value="-1" ${cfg.terytColIndex === -1 ? 'selected' : ''}>— Brak kolumny TERYT —</option>`;
+        state.rawData.headers.forEach((h, idx) => {
+          opts += `<option value="${idx}" ${idx === cfg.terytColIndex ? 'selected' : ''}>${escapeHtml(h)}</option>`;
+        });
+        terytSel.innerHTML = opts;
+
+        document.getElementById('select-teryt-format').value = String(cfg.terytTargetLength);
+        document.getElementById('chk-teryt-derived').checked = cfg.terytAddDerived;
+        document.getElementById('chk-fix-numbers').checked = cfg.fixNumbers;
+        document.getElementById('chk-fix-nulls').checked = cfg.fixGusNulls;
+
+        // Live Before -> After TERYT Preview Pills
+        const previewEl = document.getElementById('teryt-preview-pills');
+        if (cfg.terytColIndex >= 0) {
+          const samples = state.rawData.rows.slice(0, 3).map(r => {
+            const before = String(r[cfg.terytColIndex] ?? '').trim();
+            const rep = repairTerytCode(before, cfg.terytTargetLength);
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-700">
+              <span class="text-amber-300">${escapeHtml(before)}</span>
+              <span class="text-slate-500">→</span>
+              <span class="text-cyan-300 font-bold">"${escapeHtml(rep.code)}"</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">${rep.code.length} zn.</span>
+            </span>`;
+          });
+          previewEl.innerHTML = samples.join('');
+        } else {
+          previewEl.innerHTML = `<span class="text-slate-500 font-sans">Wybierz kolumnę TERYT powyżej, aby zobaczyć podgląd naprawy.</span>`;
+        }
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const active = btn.dataset.preset === cfg.headerPreset;
+          btn.className = active
+            ? 'preset-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-cyan-500 text-slate-950 border-cyan-400'
+            : 'preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500';
+        });
+
+        const mapperBody = document.getElementById('column-mapper-body');
+        mapperBody.innerHTML = cfg.columns.map((col, idx) => {
+          const isTeryt = col.origIndex === cfg.terytColIndex;
+          const activeType = isTeryt ? 'String' : (col.typeOverride || col.detectedType);
+          const len = (col.cleanName || '').length;
+          const shpWarn = cfg.headerPreset === 'shp' && len > 10;
+
+          return `
+            <tr class="${col.included ? 'bg-slate-900' : 'bg-slate-950 opacity-50'} hover:bg-slate-800/40">
+              <td class="py-2 px-3 text-center">
+                <input type="checkbox" data-col-toggle="${idx}" ${col.included ? 'checked' : ''} class="rounded border-slate-600 bg-slate-950 text-cyan-500 w-4 h-4 cursor-pointer">
+              </td>
+              <td class="py-2 px-3 text-slate-300 max-w-[280px] truncate" title="${escapeHtml(col.origName)}">
+                ${escapeHtml(col.origName)}
+                ${isTeryt ? '<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">TERYT</span>' : ''}
+              </td>
+              <td class="py-2 px-3">
+                <input type="text" data-col-name="${idx}" value="${escapeHtml(col.cleanName)}" class="w-full rounded-md border ${shpWarn ? 'border-rose-500 bg-rose-950/40 text-rose-200' : 'border-slate-700 bg-slate-950 text-cyan-200'} px-2.5 py-1 text-xs font-mono focus:ring-2 focus:ring-cyan-500 outline-none">
+              </td>
+              <td class="py-2 px-3">
+                <select data-col-type="${idx}" ${isTeryt ? 'disabled' : ''} class="w-full rounded-md border border-slate-700 bg-slate-950 text-slate-200 px-2 py-1 text-xs font-mono ${isTeryt ? 'opacity-70 cursor-not-allowed text-emerald-300' : ''}">
+                  <option value="String" ${activeType === 'String' ? 'selected' : ''}>String (@)</option>
+                  <option value="Real" ${activeType === 'Real' ? 'selected' : ''}>Real</option>
+                  <option value="Integer" ${activeType === 'Integer' ? 'selected' : ''}>Integer</option>
+                </select>
+              </td>
+              <td class="py-2 px-3 text-right font-mono ${shpWarn ? 'text-rose-400 font-bold' : 'text-slate-400'}">
+                ${len} zn.
+              </td>
+            </tr>`;
+        }).join('');
+
+        renderCleanedTable('clean-table-wrap', false);
+      }
+
+      function renderCleanedTable(containerId, highlightDerived = false) {
+        const wrap = document.getElementById(containerId);
+        const { columns, rows } = state.processed;
+        const targetLen = state.cleanConfig.terytTargetLength;
+
+        if (!columns.length || !rows.length) {
+          wrap.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">Brak aktywnych kolumn do wyświetlenia.</div>`;
+          return;
+        }
+
+        const badgeStyles = {
+          String: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+          Real: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          Integer: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+        };
+
+        const previewRows = rows.slice(0, 50);
+        let html = '<table class="w-full text-left border-collapse text-xs">';
+        html += '<thead class="sticky top-0 bg-slate-950 border-b border-slate-800 z-10"><tr>';
+        html += '<th class="py-2.5 px-3 font-mono text-slate-500 w-10 text-right">#</th>';
+        columns.forEach(c => {
+          const bgCls = highlightDerived && c.isDerived && !c.isTerytDerived ? 'bg-emerald-950/50' : '';
+          html += `<th class="py-2.5 px-3 whitespace-nowrap ${bgCls}">
+            <div class="font-mono font-semibold text-white">${escapeHtml(c.key)}</div>
+            <span class="inline-block mt-1 px-1.5 py-0.2 rounded text-[10px] font-mono border ${badgeStyles[c.type] || badgeStyles.String}">${c.type === 'String' ? 'STRING (@)' : c.type.toUpperCase()}</span>
+          </th>`;
+        });
+        html += '</tr></thead><tbody class="divide-y divide-slate-800/70 font-mono">';
+
+        previewRows.forEach((row, idx) => {
+          html += `<tr class="hover:bg-slate-800/40">`;
+          html += `<td class="py-2 px-3 text-slate-500 text-right">${idx + 1}</td>`;
+          columns.forEach(c => {
+            const val = row[c.key];
+            const bgCls = highlightDerived && c.isDerived && !c.isTerytDerived ? 'bg-emerald-950/30 font-semibold text-emerald-300' : 'text-slate-300';
+            if (val === null || val === undefined) {
+              html += `<td class="py-2 px-3 whitespace-nowrap ${bgCls}"><span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">NULL</span></td>`;
+            } else if (c.isTeryt) {
+              const s = String(val);
+              const ok = s.length === targetLen;
+              html += `<td class="py-2 px-3 whitespace-nowrap">
+                <span class="text-cyan-300 font-bold">"${escapeHtml(s)}"</span>
+                <span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold ${ok ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">${s.length}/${targetLen} ${ok ? 'OK' : '!'}</span>
+              </td>`;
+            } else if (c.isTerytDerived) {
+              html += `<td class="py-2 px-3 whitespace-nowrap text-cyan-200">"${escapeHtml(val)}"</td>`;
+            } else {
+              html += `<td class="py-2 px-3 whitespace-nowrap ${bgCls}">${escapeHtml(val)}</td>`;
+            }
+          });
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+        wrap.innerHTML = html;
+      }
+
+      // --- RENDER STEP 3 ---
+      function renderStep3() {
+        const hasData = state.processed.rows.length > 0;
+        document.getElementById('step3-empty').classList.toggle('hidden', hasData);
+        document.getElementById('step3-content').classList.toggle('hidden', !hasData);
+        if (!hasData) return;
+
+        const numCols = getNumericColumns();
+
+        document.querySelectorAll('.calc-mode-btn').forEach(btn => {
+          const active = btn.dataset.calcMode === state.calcMode;
+          btn.className = active
+            ? 'calc-mode-btn p-2.5 rounded-lg border text-left transition cursor-pointer bg-cyan-500/15 border-cyan-400 text-cyan-200'
+            : 'calc-mode-btn p-2.5 rounded-lg border text-left transition cursor-pointer bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200';
+        });
+
+        document.getElementById('calc-mode-ratio').classList.toggle('hidden', state.calcMode !== 'ratio');
+        document.getElementById('calc-mode-dynamics').classList.toggle('hidden', state.calcMode !== 'dynamics');
+        document.getElementById('calc-mode-index').classList.toggle('hidden', state.calcMode !== 'index');
+
+        const populateSelect = (id, preferIdx = 0) => {
+          const sel = document.getElementById(id);
+          const prev = sel.value;
+          if (!numCols.length) {
+            sel.innerHTML = '<option value="">Brak kolumn numerycznych</option>';
+            return;
+          }
+          sel.innerHTML = numCols.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.key)}</option>`).join('');
+          if (prev && numCols.some(c => c.key === prev)) sel.value = prev;
+          else if (numCols[preferIdx]) sel.value = numCols[preferIdx].key;
+        };
+
+        populateSelect('calc-ratio-a', Math.min(3, numCols.length - 1));
+        populateSelect('calc-ratio-b', 0);
+        populateSelect('calc-dyn-a', Math.min(2, numCols.length - 1));
+        populateSelect('calc-dyn-b', Math.min(3, numCols.length - 1));
+        populateSelect('calc-idx-a', 0);
+
+        suggestIndicatorName();
+
+        const listEl = document.getElementById('derived-list');
+        document.getElementById('derived-count').textContent = state.derivedIndicators.length;
+
+        if (!state.derivedIndicators.length) {
+          listEl.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
+              <p class="font-semibold text-slate-300">Brak dodanych wskaźników.</p>
+              <p class="mt-1">W trybie <strong class="text-cyan-300">A</strong> policz np. sieć wodociągową na 1000 mieszkańców lub gęstość zaludnienia, a w trybie <strong class="text-cyan-300">B</strong> dynamikę 2019 → 2024.</p>
+            </div>`;
+        } else {
+          listEl.innerHTML = state.derivedIndicators.map(ind => {
+            const vals = state.processed.rows.map(r => r[ind.name]).filter(v => typeof v === 'number');
+            const st = computeBasicArrayStats(vals);
+            return `
+              <div class="p-3 rounded-xl border border-slate-800 bg-slate-950 flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono text-xs font-bold text-emerald-300 truncate">${escapeHtml(ind.name)}</span>
+                    ${ind.createDiff ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">+ ${escapeHtml(ind.diffName)}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-0.5 truncate" title="${escapeHtml(ind.formulaDesc)}">${escapeHtml(ind.formulaDesc)}</div>
+                  ${st ? `
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono text-slate-300 mt-2 pt-2 border-t border-slate-800/80">
+                    <div><span class="text-slate-500">Min:</span> ${formatNumberDot(st.min)}</div>
+                    <div><span class="text-slate-500">Max:</span> ${formatNumberDot(st.max)}</div>
+                    <div><span class="text-slate-500">Śr:</span> ${formatNumberDot(st.mean)}</div>
+                    <div><span class="text-slate-500">Med:</span> ${formatNumberDot(st.median)}</div>
+                  </div>` : ''}
+                </div>
+                <button data-del-ind="${ind.id}" type="button" title="Usuń wskaźnik" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>`;
+          }).join('');
+        }
+
+        renderCleanedTable('step3-table-wrap', true);
+      }
+
+      function suggestIndicatorName() {
+        const input = document.getElementById('calc-col-name');
+        let suggestion = 'wskaznik_1';
+        if (state.calcMode === 'ratio') {
+          const a = document.getElementById('calc-ratio-a').value || 'a';
+          const b = document.getElementById('calc-ratio-b').value || 'b';
+          const m = Number(document.getElementById('calc-ratio-mult').value) || 1;
+          const suffix = m === 1000 ? '_na1000' : (m === 10000 ? '_na10k' : (m === 100 ? '_proc' : ''));
+          suggestion = `${a.slice(0, 10)}_na_${b.slice(0, 8)}${suffix}`;
+        } else if (state.calcMode === 'dynamics') {
+          const b = document.getElementById('calc-dyn-b').value || 'rok';
+          suggestion = `dyn_${b.slice(0, 14)}_proc`;
+        } else if (state.calcMode === 'index') {
+          const a = document.getElementById('calc-idx-a').value || 'kol';
+          suggestion = `idx_sr_${a.slice(0, 14)}`;
+        }
+        input.value = suggestion.replace(/[^a-zA-Z0-9_]/g, '_').replace(/_+/g, '_').toLowerCase();
+      }
+
+      function addDerivedIndicator() {
+        const rawName = document.getElementById('calc-col-name').value.trim();
+        let name = removePolishChars(rawName).toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '');
+        if (!name) {
+          showToast('Podaj nazwę nowej kolumny wskaźnika.', 'error');
+          return;
+        }
+        if (/^[0-9]/.test(name)) name = 'w_' + name;
+
+        const existingKeys = new Set(state.processed.columns.map(c => c.key));
+        if (existingKeys.has(name)) {
+          showToast(`Kolumna "${name}" już istnieje — wybierz inną nazwę.`, 'error');
+          return;
+        }
+
+        const id = 'ind_' + Date.now();
+        if (state.calcMode === 'ratio') {
+          const colA = document.getElementById('calc-ratio-a').value;
+          const colB = document.getElementById('calc-ratio-b').value;
+          const mult = parseFloat(document.getElementById('calc-ratio-mult').value);
+          if (!colA || !colB || !Number.isFinite(mult)) {
+            showToast('Wybierz poprawne kolumny i mnożnik.', 'error');
+            return;
+          }
+          state.derivedIndicators.push({
+            id, mode: 'ratio', colA, colB, multiplier: mult, name,
+            formulaDesc: `(${colA} / ${colB}) × ${mult}`
+          });
+        } else if (state.calcMode === 'dynamics') {
+          const colA = document.getElementById('calc-dyn-a').value;
+          const colB = document.getElementById('calc-dyn-b').value;
+          const createDiff = document.getElementById('calc-dyn-abs').checked;
+          if (!colA || !colB) {
+            showToast('Wybierz rok bazowy i końcowy.', 'error');
+            return;
+          }
+          let diffName = `${name}_roznica`;
+          if (existingKeys.has(diffName)) diffName = `${name}_diff`;
+          state.derivedIndicators.push({
+            id, mode: 'dynamics', colA, colB, name, createDiff, diffName,
+            formulaDesc: `((${colB} − ${colA}) / ${colA}) × 100%`
+          });
+        } else if (state.calcMode === 'index') {
+          const colA = document.getElementById('calc-idx-a').value;
+          if (!colA) {
+            showToast('Wybierz kolumnę do obliczenia indeksu.', 'error');
+            return;
+          }
+          state.derivedIndicators.push({
+            id, mode: 'index', colA, name,
+            formulaDesc: `(${colA} / Średnia zbioru) × 100%`
+          });
+        }
+
+        recomputeProcessedData();
+        syncStep4Defaults();
+        renderStep3();
+        renderStep4();
+        renderStep5();
+        lucide.createIcons();
+        showToast(`Dodano wskaźnik "${name}" do tabeli!`, 'success');
+      }
+
+      // --- RENDER STEP 4 (CLASSIFICATION, CHARTS & REPORT) ---
+      function syncStep4Defaults() {
+        const numCols = getNumericColumns();
+        const strCols = getStringColumns();
+        const s4 = state.step4;
+
+        const nonTerytStr = strCols.find(c => !c.isTeryt && !c.isTerytDerived && /nazw|gmin|powiat|miasto|jednostk/i.test(c.key))
+          || strCols.find(c => !c.isTeryt && !c.isTerytDerived)
+          || strCols[0];
+
+        if (!s4.chartLabelCol || !state.processed.columns.some(c => c.key === s4.chartLabelCol)) {
+          s4.chartLabelCol = nonTerytStr ? nonTerytStr.key : (state.processed.columns[0]?.key || '');
+        }
+
+        const numKeys = numCols.map(c => c.key);
+        if (!s4.classCol || !numKeys.includes(s4.classCol)) s4.classCol = numKeys[numKeys.length - 1] || '';
+        if (!s4.chartValCol || !numKeys.includes(s4.chartValCol)) s4.chartValCol = numKeys[numKeys.length - 1] || '';
+        if (!s4.chartScatterX || !numKeys.includes(s4.chartScatterX)) s4.chartScatterX = numKeys[0] || '';
+        if (!s4.chartScatterY || !numKeys.includes(s4.chartScatterY)) s4.chartScatterY = numKeys[Math.min(numKeys.length - 1, 3)] || numKeys[0] || '';
+        if (!s4.statsCol || !numKeys.includes(s4.statsCol)) s4.statsCol = numKeys[numKeys.length - 1] || '';
+
+        // Smart default for two-year comparison (prefer 2019 vs 2024 pair if present)
+        if (!s4.chartCmpA || !numKeys.includes(s4.chartCmpA) || !s4.chartCmpB || !numKeys.includes(s4.chartCmpB)) {
+          const y19 = numKeys.find(k => k.includes('2019'));
+          const y24 = numKeys.find(k => k.includes('2024') && y19 && k.slice(0, 6) === y19.slice(0, 6)) || numKeys.find(k => k.includes('2024'));
+          s4.chartCmpA = y19 || numKeys[0] || '';
+          s4.chartCmpB = (y24 && y24 !== s4.chartCmpA) ? y24 : (numKeys[Math.min(1, numKeys.length - 1)] || '');
+        }
+
+        updateAutoChartTitles();
+      }
+
+      function updateAutoChartTitles() {
+        const s4 = state.step4;
+        if (s4.chartType === 'bar') {
+          s4.chartTitle = `Zestawienie jednostek: ${s4.chartValCol}`;
+          s4.chartYLabel = s4.chartValCol;
+        } else if (s4.chartType === 'scatter') {
+          s4.chartTitle = `Korelacja: ${s4.chartScatterX} vs ${s4.chartScatterY}`;
+          s4.chartYLabel = s4.chartScatterY;
+        } else {
+          s4.chartTitle = `Porównanie: ${s4.chartCmpA} vs ${s4.chartCmpB}`;
+          s4.chartYLabel = 'Wartość';
+        }
+      }
+
+      function renderStep4() {
+        const hasData = state.processed.rows.length > 0 && getNumericColumns().length > 0;
+        document.getElementById('step4-empty').classList.toggle('hidden', hasData);
+        document.getElementById('step4-content').classList.toggle('hidden', !hasData);
+        if (!hasData) return;
+
+        populateStep4Selectors();
+        renderClassificationPanel();
+        renderChartPanel();
+        renderStatsReportPanel();
+      }
+
+      function populateStep4Selectors() {
+        const numCols = getNumericColumns();
+        const allCols = state.processed.columns;
+        const s4 = state.step4;
+
+        const numOptions = numCols.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.key)}</option>`).join('');
+        const allOptions = allCols.map(c => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.key)}</option>`).join('');
+
+        const setSelect = (id, html, val) => {
+          const el = document.getElementById(id);
+          el.innerHTML = html;
+          if (val) el.value = val;
+        };
+
+        setSelect('class-col', numOptions, s4.classCol);
+        document.getElementById('class-method').value = s4.classMethod;
+        document.getElementById('class-count').value = String(s4.classCount);
+        document.getElementById('class-ramp').value = s4.colorRamp;
+
+        setSelect('chart-label-col', allOptions, s4.chartLabelCol);
+        setSelect('chart-val-col', numOptions, s4.chartValCol);
+        setSelect('chart-scatter-x', numOptions, s4.chartScatterX);
+        setSelect('chart-scatter-y', numOptions, s4.chartScatterY);
+        setSelect('chart-cmp-a', numOptions, s4.chartCmpA);
+        setSelect('chart-cmp-b', numOptions, s4.chartCmpB);
+        setSelect('stats-col', numOptions, s4.statsCol);
+
+        const units = Array.from(new Set(state.processed.rows.map((r, i) => String(r[s4.chartLabelCol] ?? `Wiersz ${i + 1}`))));
+        const hlSel = document.getElementById('chart-highlight-unit');
+        hlSel.innerHTML = `<option value="">— Brak wyróżnienia —</option>` +
+          units.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+        hlSel.value = units.includes(s4.chartHighlightUnit) ? s4.chartHighlightUnit : '';
+
+        document.getElementById('chart-sort-desc').checked = s4.chartSortDesc;
+        document.getElementById('chart-show-mean').checked = s4.chartShowMean;
+        document.getElementById('chart-cmp-sort').checked = s4.chartCmpSort;
+        document.getElementById('chart-title-input').value = s4.chartTitle;
+        document.getElementById('chart-ylabel-input').value = s4.chartYLabel;
+
+        document.querySelectorAll('.chart-type-btn').forEach(btn => {
+          const active = btn.dataset.chartType === s4.chartType;
+          btn.className = active
+            ? 'chart-type-btn px-3.5 py-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-cyan-500 text-slate-950 border-cyan-400'
+            : 'chart-type-btn px-3.5 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-600';
+        });
+
+        document.getElementById('ctrl-bar').classList.toggle('hidden', s4.chartType !== 'bar');
+        document.getElementById('ctrl-scatter').classList.toggle('hidden', s4.chartType !== 'scatter');
+        document.getElementById('ctrl-compare').classList.toggle('hidden', s4.chartType !== 'compare');
+        document.getElementById('ctrl-highlight').classList.toggle('hidden', s4.chartType === 'compare');
+      }
+
+      function renderClassificationPanel() {
+        const s4 = state.step4;
+        const labelKey = s4.chartLabelCol;
+        const items = state.processed.rows
+          .map((r, i) => ({
+            val: r[s4.classCol],
+            label: labelKey && r[labelKey] != null ? String(r[labelKey]) : `#${i + 1}`
+          }))
+          .filter(it => typeof it.val === 'number' && Number.isFinite(it.val));
+
+        const legendGrid = document.getElementById('class-legend-grid');
+        const stripEl = document.getElementById('class-distribution-strip');
+        const rangeLbl = document.getElementById('class-range-label');
+
+        if (items.length < 2) {
+          legendGrid.innerHTML = `<div class="col-span-full text-xs text-slate-500 p-4 text-center">Za mało wartości liczbowych do klasyfikacji (minimum 2).</div>`;
+          stripEl.innerHTML = '';
+          rangeLbl.textContent = '';
+          return;
+        }
+
+        const values = items.map(it => it.val);
+        let breaks = [];
+        if (s4.classMethod === 'jenks') breaks = computeJenksBreaks(values, s4.classCount);
+        else if (s4.classMethod === 'quantiles') breaks = computeQuantileBreaks(values, s4.classCount);
+        else breaks = computeEqualIntervalBreaks(values, s4.classCount);
+
+        const numActualClasses = Math.max(1, breaks.length - 1);
+        const colors = getPaletteColors(s4.colorRamp, numActualClasses);
+
+        const classes = [];
+        for (let i = 0; i < numActualClasses; i++) {
+          const low = breaks[i], high = breaks[i + 1];
+          const members = items.filter(it => i === 0 ? (it.val >= low && it.val <= high) : (it.val > low && it.val <= high));
+          classes.push({ index: i + 1, low, high, color: colors[i], members });
+        }
+
+        const methodNames = { jenks: 'Fisher-Jenks Natural Breaks', quantiles: 'Kwantyle', equal: 'Równe przedziały' };
+        s4.lastBreaksSummary = `Klasyfikacja QGIS: ${s4.classCol} | Metoda: ${methodNames[s4.classMethod]} (${numActualClasses} klas)\n` +
+          classes.map(c => `Klasa ${c.index}: ${formatNumberDot(c.low)} – ${formatNumberDot(c.high)} (n=${c.members.length})`).join('\n');
+
+        const minV = breaks[0], maxV = breaks[breaks.length - 1];
+        const span = maxV - minV || 1;
+        rangeLbl.textContent = `Zakres: ${formatNumberDot(minV)} – ${formatNumberDot(maxV)} (N = ${items.length})`;
+
+        let stripHtml = '';
+        classes.forEach(c => {
+          const leftPct = ((c.low - minV) / span) * 100;
+          const widthPct = Math.max(0.5, ((c.high - c.low) / span) * 100);
+          stripHtml += `<div style="left:${leftPct}%; width:${widthPct}%; background-color:${c.color};" class="absolute inset-y-0 opacity-65 border-r border-slate-950/60"></div>`;
+        });
+        items.forEach(it => {
+          const pct = Math.max(1.5, Math.min(98.5, ((it.val - minV) / span) * 100));
+          stripHtml += `<div title="${escapeHtml(it.label)}: ${formatNumberDot(it.val)}" style="left:${pct}%;" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border-2 border-slate-950 shadow hover:scale-150 transition-transform cursor-pointer"></div>`;
+        });
+        stripEl.innerHTML = stripHtml;
+
+        legendGrid.className = `grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(numActualClasses, 5)} gap-2.5`;
+        legendGrid.innerHTML = classes.map(c => {
+          const pctShare = Math.round((c.members.length / items.length) * 100);
+          const tooltip = c.members.map(m => `${m.label} (${formatNumberDot(m.val)})`).join(', ') || 'Brak jednostek';
+          return `
+            <div title="${escapeHtml(tooltip)}" class="rounded-lg border border-slate-800 p-3 bg-slate-950 hover:border-slate-600 transition">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span style="background-color:${c.color}" class="w-4 h-4 rounded border border-slate-600 shrink-0"></span>
+                  <span class="text-xs font-bold text-slate-200">Klasa ${c.index}</span>
+                </div>
+                <span class="text-[11px] font-mono font-semibold text-cyan-300">${c.members.length} szt. (${pctShare}%)</span>
+              </div>
+              <div class="text-xs font-mono font-bold text-white">${formatNumberDot(c.low)} – ${formatNumberDot(c.high)}</div>
+              <div class="text-[10px] text-slate-400 truncate mt-1">${escapeHtml(c.members.map(m => m.label).join(', ') || '—')}</div>
+            </div>`;
+        }).join('');
+      }
+
+      // Custom Chart.js Horizontal Mean Line Plugin
+      const meanLinePlugin = {
+        id: 'meanLinePlugin',
+        afterDatasetsDraw(chart, args, options) {
+          if (!options || !options.enabled || typeof options.value !== 'number') return;
+          const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = chart;
+          if (!y) return;
+          const yPos = y.getPixelForValue(options.value);
+          if (yPos < top || yPos > bottom) return;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#dc2626';
+          ctx.moveTo(left, yPos);
+          ctx.lineTo(right, yPos);
+          ctx.stroke();
+
+          const label = `Średnia: ${formatNumberPL(options.value, 2)}`;
+          ctx.font = '600 11px Inter, sans-serif';
+          const textW = ctx.measureText(label).width;
+          const boxX = right - textW - 14;
+          const boxY = Math.max(top + 4, yPos - 24);
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+          ctx.beginPath();
+          ctx.roundRect(boxX, boxY, textW + 12, 20, 5);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, boxX + 6, boxY + 10);
+          ctx.restore();
+        }
+      };
+
+      function renderChartPanel() {
+        const canvas = document.getElementById('main-chart');
+        if (!canvas) return;
+        if (mainChartInstance) {
+          mainChartInstance.destroy();
+          mainChartInstance = null;
+        }
+
+        const s4 = state.step4;
+        const rows = state.processed.rows;
+        const labelKey = s4.chartLabelCol;
+
+        if (s4.chartType === 'bar') {
+          let entries = rows
+            .map((r, i) => ({
+              label: r[labelKey] != null ? String(r[labelKey]) : `#${i + 1}`,
+              val: r[s4.chartValCol]
+            }))
+            .filter(e => typeof e.val === 'number' && Number.isFinite(e.val));
+
+          if (s4.chartSortDesc) entries.sort((a, b) => b.val - a.val);
+
+          const meanVal = entries.length ? entries.reduce((acc, e) => acc + e.val, 0) / entries.length : null;
+          const hasHighlight = Boolean(s4.chartHighlightUnit);
+
+          mainChartInstance = new Chart(canvas, {
+            type: 'bar',
+            data: {
+              labels: entries.map(e => e.label),
+              datasets: [{
+                label: s4.chartYLabel || s4.chartValCol,
+                data: entries.map(e => e.val),
+                backgroundColor: entries.map(e => !hasHighlight ? '#0891b2' : (e.label === s4.chartHighlightUnit ? '#059669' : '#cbd5e1')),
+                borderColor: entries.map(e => !hasHighlight ? '#0e7490' : (e.label === s4.chartHighlightUnit ? '#047857' : '#94a3b8')),
+                borderWidth: 1,
+                borderRadius: 6,
+                maxBarThickness: 48
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                title: {
+                  display: Boolean(s4.chartTitle),
+                  text: s4.chartTitle,
+                  font: { family: 'Inter', size: 15, weight: '700' },
+                  color: '#0f172a',
+                  padding: { bottom: 14 }
+                },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => `${s4.chartYLabel || s4.chartValCol}: ${formatNumberPL(ctx.parsed.y, 2)}`
+                  }
+                },
+                meanLinePlugin: {
+                  enabled: s4.chartShowMean && meanVal !== null,
+                  value: meanVal
+                }
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#1e293b', font: { family: 'Inter', size: 11 } } },
+                y: {
+                  beginAtZero: true,
+                  grid: { color: '#e2e8f0' },
+                  title: { display: Boolean(s4.chartYLabel), text: s4.chartYLabel, color: '#334155', font: { family: 'Inter', size: 12, weight: '600' } },
+                  ticks: { color: '#475569', font: { family: 'JetBrains Mono', size: 11 } }
+                }
+              }
+            },
+            plugins: [meanLinePlugin]
+          });
+        } else if (s4.chartType === 'scatter') {
+          const pts = rows
+            .map((r, i) => ({
+              label: r[labelKey] != null ? String(r[labelKey]) : `#${i + 1}`,
+              x: r[s4.chartScatterX],
+              y: r[s4.chartScatterY]
+            }))
+            .filter(p => typeof p.x === 'number' && typeof p.y === 'number' && Number.isFinite(p.x) && Number.isFinite(p.y));
+
+          const corr = computePearsonCorrelation(pts.map(p => p.x), pts.map(p => p.y));
+          const badge = document.getElementById('pearson-badge');
+          if (corr) {
+            const absR = Math.abs(corr.r);
+            const strength = absR >= 0.8 ? 'bardzo silna' : (absR >= 0.6 ? 'silna' : (absR >= 0.4 ? 'umiarkowana' : (absR >= 0.2 ? 'słaba' : 'bardzo słaba')));
+            const dir = corr.r >= 0 ? 'dodatnia' : 'ujemna';
+            badge.innerHTML = `
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-cyan-300">Korelacja liniowa Pearsona</span>
+                <span class="font-mono font-bold text-slate-300">N = ${corr.n}</span>
+              </div>
+              <div class="flex items-center gap-3 font-mono text-sm font-bold text-white pt-0.5">
+                <span>r = ${formatNumberDot(corr.r, 3)}</span>
+                <span class="text-slate-600">|</span>
+                <span>R² = ${formatNumberDot(corr.r2, 3)}</span>
+              </div>
+              <div class="text-[11px] text-emerald-300">Interpretacja: korelacja <strong>${strength} ${dir}</strong></div>
+            `;
+          } else {
+            badge.innerHTML = `<span class="text-slate-400">Za mało par danych do obliczenia r Pearsona.</span>`;
+          }
+
+          const hasHighlight = Boolean(s4.chartHighlightUnit);
+          const datasets = [{
+            label: 'Jednostki przestrzenne',
+            data: pts,
+            pointRadius: pts.map(p => (hasHighlight && p.label === s4.chartHighlightUnit) ? 9 : 6),
+            pointHoverRadius: 9,
+            pointBackgroundColor: pts.map(p => !hasHighlight ? '#0891b2' : (p.label === s4.chartHighlightUnit ? '#059669' : '#94a3b8')),
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 1.5
+          }];
+
+          if (corr && pts.length >= 2) {
+            const minX = Math.min(...pts.map(p => p.x));
+            const maxX = Math.max(...pts.map(p => p.x));
+            datasets.push({
+              type: 'line',
+              label: `Regresja liniowa (r = ${formatNumberDot(corr.r, 2)}, R² = ${formatNumberDot(corr.r2, 2)})`,
+              data: [
+                { x: minX, y: corr.slope * minX + corr.intercept },
+                { x: maxX, y: corr.slope * maxX + corr.intercept }
+              ],
+              borderColor: '#dc2626',
+              borderWidth: 2,
+              borderDash: [6, 4],
+              pointRadius: 0,
+              fill: false
+            });
+          }
+
+          mainChartInstance = new Chart(canvas, {
+            type: 'scatter',
+            data: { datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: true, position: 'bottom', labels: { color: '#334155', font: { family: 'Inter', size: 11 } } },
+                title: {
+                  display: Boolean(s4.chartTitle),
+                  text: s4.chartTitle,
+                  font: { family: 'Inter', size: 15, weight: '700' },
+                  color: '#0f172a',
+                  padding: { bottom: 12 }
+                },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => ctx.raw && ctx.raw.label
+                      ? `${ctx.raw.label}: X=${formatNumberPL(ctx.raw.x, 2)}, Y=${formatNumberPL(ctx.raw.y, 2)}`
+                      : `Linia trendu: Y=${formatNumberPL(ctx.parsed.y, 2)}`
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  grid: { color: '#e2e8f0' },
+                  title: { display: true, text: s4.chartScatterX, color: '#334155', font: { family: 'Inter', size: 12, weight: '600' } },
+                  ticks: { color: '#475569', font: { family: 'JetBrains Mono', size: 11 } }
+                },
+                y: {
+                  grid: { color: '#e2e8f0' },
+                  title: { display: Boolean(s4.chartYLabel), text: s4.chartYLabel, color: '#334155', font: { family: 'Inter', size: 12, weight: '600' } },
+                  ticks: { color: '#475569', font: { family: 'JetBrains Mono', size: 11 } }
+                }
+              }
+            }
+          });
+        } else if (s4.chartType === 'compare') {
+          let entries = rows.map((r, i) => ({
+            label: r[labelKey] != null ? String(r[labelKey]) : `#${i + 1}`,
+            valA: typeof r[s4.chartCmpA] === 'number' ? r[s4.chartCmpA] : null,
+            valB: typeof r[s4.chartCmpB] === 'number' ? r[s4.chartCmpB] : null
+          })).filter(e => e.valA !== null || e.valB !== null);
+
+          if (s4.chartCmpSort) {
+            entries.sort((a, b) => (b.valB ?? -Infinity) - (a.valB ?? -Infinity));
+          }
+
+          mainChartInstance = new Chart(canvas, {
+            type: 'bar',
+            data: {
+              labels: entries.map(e => e.label),
+              datasets: [
+                {
+                  label: s4.chartCmpA,
+                  data: entries.map(e => e.valA),
+                  backgroundColor: '#64748b',
+                  borderRadius: 4
+                },
+                {
+                  label: s4.chartCmpB,
+                  data: entries.map(e => e.valB),
+                  backgroundColor: '#059669',
+                  borderRadius: 4
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: true, position: 'bottom', labels: { color: '#1e293b', font: { family: 'Inter', size: 11, weight: '600' } } },
+                title: {
+                  display: Boolean(s4.chartTitle),
+                  text: s4.chartTitle,
+                  font: { family: 'Inter', size: 15, weight: '700' },
+                  color: '#0f172a',
+                  padding: { bottom: 14 }
+                }
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { color: '#1e293b', font: { family: 'Inter', size: 11 } } },
+                y: {
+                  beginAtZero: true,
+                  grid: { color: '#e2e8f0' },
+                  title: { display: Boolean(s4.chartYLabel), text: s4.chartYLabel, color: '#334155', font: { family: 'Inter', size: 12, weight: '600' } },
+                  ticks: { color: '#475569', font: { family: 'JetBrains Mono', size: 11 } }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      // High-Res PNG Export onto crisp white background (Word / PPTX ready)
+      function downloadChartPNG() {
+        const srcCanvas = document.getElementById('main-chart');
+        if (!srcCanvas || !mainChartInstance) {
+          showToast('Brak wykresu do eksportu.', 'error');
+          return;
+        }
+        try {
+          const pad = 36;
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = srcCanvas.width + pad * 2;
+          outCanvas.height = srcCanvas.height + pad * 2;
+          const ctx = outCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+          ctx.drawImage(srcCanvas, pad, pad);
+
+          const url = outCanvas.toDataURL('image/png', 1.0);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `wykres_bdl_${state.step4.chartType}_${Date.now()}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('Pobrano wykres PNG w wysokiej rozdzielczości (białe tło)!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Błąd eksportu wykresu PNG.', 'error');
+        }
+      }
+
+      function renderStatsReportPanel() {
+        const s4 = state.step4;
+        const stats = computeDescriptiveStats(s4.statsCol, s4.chartLabelCol);
+        const kpiGrid = document.getElementById('kpi-grid');
+        const reportTa = document.getElementById('report-textarea');
+
+        if (!stats) {
+          kpiGrid.innerHTML = `<div class="col-span-full text-xs text-slate-500">Brak danych liczbowych w wybranej kolumnie.</div>`;
+          reportTa.value = '';
+          return;
+        }
+
+        const kpis = [
+          { label: 'Minimum', val: formatNumberPL(stats.minItem.value, 2), sub: stats.minItem.label, accent: 'text-rose-400' },
+          { label: 'Maksimum', val: formatNumberPL(stats.maxItem.value, 2), sub: stats.maxItem.label, accent: 'text-emerald-400' },
+          { label: 'Średnia arytm.', val: formatNumberPL(stats.mean, 2), sub: `N = ${stats.n} jedn.`, accent: 'text-cyan-400' },
+          { label: 'Mediana', val: formatNumberPL(stats.median, 2), sub: 'wartość środkowa', accent: 'text-teal-300' },
+          { label: 'Rozstęp (Max−Min)', val: formatNumberPL(stats.range, 2), sub: `SD = ${formatNumberPL(stats.sd, 2)}`, accent: 'text-slate-200' },
+          { label: 'Wsp. zmienności (V%)', val: `${formatNumberPL(stats.cv, 1)}%`, sub: getDispersionLabel(stats.cv), accent: 'text-amber-300' }
+        ];
+
+        kpiGrid.innerHTML = kpis.map(k => `
+          <div class="rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <div class="text-[11px] font-medium text-slate-400">${k.label}</div>
+            <div class="text-base font-bold font-mono ${k.accent} mt-1">${k.val}</div>
+            <div class="text-[11px] text-slate-400 truncate mt-0.5" title="${escapeHtml(k.sub)}">${escapeHtml(k.sub)}</div>
+          </div>
+        `).join('');
+
+        reportTa.value = buildPolishAcademicReport(s4.statsCol, stats);
+      }
+
+      function getDispersionLabel(cv) {
+        if (cv < 20) return 'niskie zróżnicowanie';
+        if (cv < 40) return 'umiarkowane zróżnicowanie';
+        if (cv < 60) return 'wysokie zróżnicowanie';
+        return 'bardzo wysokie zróżnicowanie';
+      }
+
+      function buildPolishAcademicReport(colKey, stats) {
+        const colObj = state.processed.columns.find(c => c.key === colKey);
+        const colDisplay = colObj ? colObj.origName : colKey;
+        const dispersion = getDispersionLabel(stats.cv);
+
+        const missingSentence = stats.nullCount > 0
+          ? ` Dla ${stats.nullCount} ${stats.nullCount === 1 ? 'jednostki' : 'jednostek'} w zbiorze odnotowano brak danych (NULL).`
+          : '';
+
+        let skewHint = 'Rozkład wartości jest zbliżony do symetrycznego (średnia bliska medianie).';
+        if (stats.mean > stats.median * 1.08) {
+          skewHint = 'Średnia arytmetyczna przewyższa medianę, co wskazuje na prawostronną asymetrię rozkładu (obecność jednostek z wysokimi wartościami odstającymi).';
+        } else if (stats.mean < stats.median * 0.92) {
+          skewHint = 'Średnia arytmetyczna jest niższa od mediany, co świadczy o lewostronnej asymetrii rozkładu.';
+        }
+
+        return `Analiza zmiennej „${colDisplay}” (pole: ${colKey}) przeprowadzona dla ${stats.n} jednostek przestrzennych wykazuje ${dispersion} wewnętrzne badanego obszaru (współczynnik zmienności V = ${formatNumberPL(stats.cv, 1)}%, odchylenie standardowe SD = ${formatNumberPL(stats.sd, 2)}).${missingSentence} Średnia arytmetyczna wyniosła ${formatNumberPL(stats.mean, 2)}, natomiast mediana ukształtowała się na poziomie ${formatNumberPL(stats.median, 2)}. Wartości w badanym zbiorze mieściły się w przedziale od minimum ${formatNumberPL(stats.minItem.value, 2)} (${stats.minItem.label}) do maksimum ${formatNumberPL(stats.maxItem.value, 2)} (${stats.maxItem.label}), co przekłada się na rozstęp wynoszący ${formatNumberPL(stats.range, 2)}. ${skewHint}`;
+      }
+
+      // --- RENDER STEP 5 (EXPORT TO QGIS & EXCEL + VERIFICATION PANEL) ---
+      function renderStep5() {
+        const hasData = state.processed.rows.length > 0 && state.processed.columns.length > 0;
+        document.getElementById('step5-empty').classList.toggle('hidden', hasData);
+        document.getElementById('step5-content').classList.toggle('hidden', !hasData);
+        if (!hasData) return;
+
+        updateTerytDiagnosticBanners();
+
+        const { columns, rows } = state.processed;
+        const targetLen = state.cleanConfig.terytTargetLength;
+        document.getElementById('exp-rows').textContent = rows.length;
+        document.getElementById('exp-cols').textContent = columns.length;
+
+        const derivedCount = columns.filter(c => c.isDerived).length;
+        document.getElementById('exp-derived-note').textContent = `w tym ${derivedCount} kolumn pochodnych / wskaźników`;
+
+        const terytCol = columns.find(c => c.isTeryt);
+        const terytStatusEl = document.getElementById('exp-teryt-status');
+        const terytDetailEl = document.getElementById('exp-teryt-detail');
+        const cheatTerytEl = document.getElementById('cheat-teryt-col');
+
+        if (terytCol) {
+          terytStatusEl.className = 'text-sm font-bold text-emerald-400 mt-1.5 flex items-center gap-1.5';
+          terytStatusEl.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i> Wymuszony Tekst (@ / t:'s')`;
+          const sample = String(rows[0]?.[terytCol.key] ?? '');
+          terytDetailEl.textContent = `Pole: ${terytCol.key} | "${sample}" (${sample.length} zn.)`;
+          cheatTerytEl.textContent = terytCol.key;
+        } else {
+          terytStatusEl.className = 'text-sm font-bold text-amber-400 mt-1.5 flex items-center gap-1.5';
+          terytStatusEl.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4"></i> Brak kolumny TERYT`;
+          terytDetailEl.textContent = 'Wskaż kolumnę TERYT w Kroku 2.';
+          cheatTerytEl.textContent = 'teryt';
+        }
+
+        document.getElementById('csvt-preview-box').textContent = buildCSVTContent();
+        document.getElementById('verify-target-badge').textContent = `Cel: ${targetLen} znaków | SheetJS: { t: "s", z: "@" }`;
+
+        // Render Export Verification Table (first 5 rows exact save payload)
+        const verifyWrap = document.getElementById('export-verification-wrap');
+        const sampleRows = rows.slice(0, 5);
+        const previewCols = columns.slice(0, 8); // Show key columns cleanly without overwhelming width
+
+        let vHtml = '<table class="w-full text-left border-collapse text-xs">';
+        vHtml += '<thead class="bg-slate-950 border-b border-slate-800 text-slate-400"><tr>';
+        vHtml += '<th class="py-2.5 px-3 font-mono w-10 text-right">#</th>';
+        if (terytCol) {
+          vHtml += `<th class="py-2.5 px-3 font-mono text-emerald-300">Weryfikacja TERYT (${escapeHtml(terytCol.key)})</th>`;
+          vHtml += '<th class="py-2.5 px-3 font-mono text-cyan-300">Komórka Excel (.xlsx)</th>';
+        }
+        previewCols.forEach(c => {
+          if (terytCol && c.key === terytCol.key) return;
+          vHtml += `<th class="py-2.5 px-3 font-mono whitespace-nowrap">${escapeHtml(c.key)} <span class="text-[10px] text-slate-500">[${c.type}]</span></th>`;
+        });
+        vHtml += '</tr></thead><tbody class="divide-y divide-slate-800/80 font-mono">';
+
+        sampleRows.forEach((row, rIdx) => {
+          vHtml += '<tr class="hover:bg-slate-800/40">';
+          vHtml += `<td class="py-2.5 px-3 text-slate-500 text-right">${rIdx + 1}</td>`;
+
+          if (terytCol) {
+            const val = row[terytCol.key] == null ? '' : String(row[terytCol.key]);
+            const ok = val.length === targetLen;
+            vHtml += `<td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="text-white font-bold">"${escapeHtml(val)}"</span>
+              <span class="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}">${val.length} znaków ${ok ? 'OK' : 'BŁĄD'}</span>
+            </td>`;
+            vHtml += `<td class="py-2.5 px-3 whitespace-nowrap text-cyan-300">{ t:"s", v:"${escapeHtml(val)}", z:"@" }</td>`;
+          }
+
+          previewCols.forEach(c => {
+            if (terytCol && c.key === terytCol.key) return;
+            const val = row[c.key];
+            if (val === null || val === undefined) {
+              vHtml += `<td class="py-2.5 px-3 text-rose-400">NULL</td>`;
+            } else if (c.type === 'String') {
+              vHtml += `<td class="py-2.5 px-3 whitespace-nowrap text-cyan-200">"${escapeHtml(val)}" <span class="text-[10px] text-slate-500">@</span></td>`;
+            } else {
+              vHtml += `<td class="py-2.5 px-3 whitespace-nowrap text-emerald-300">${escapeHtml(val)}</td>`;
+            }
+          });
+          vHtml += '</tr>';
+        });
+
+        vHtml += '</tbody></table>';
+        verifyWrap.innerHTML = vHtml;
+      }
+
+      // ===================================================================
+      // 8. EXPORT GENERATORS (CSV + CSVT + ZIP + BULLETPROOF XLSX)
+      // ===================================================================
+      function escapeCSVCell(val, forceQuote = false) {
+        if (val === null || val === undefined) return '';
+        const str = String(val);
+        if (forceQuote || str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+          return '"' + str.replace(/"/g, '""') + '"';
+        }
+        return str;
+      }
+
+      function buildCSVContent() {
+        const { columns, rows } = state.processed;
+        const headerLine = columns.map(c => escapeCSVCell(c.key, false)).join(',');
+        const dataLines = rows.map(row => {
+          return columns.map(c => {
+            const val = row[c.key];
+            if (val === null || val === undefined) return '';
+            // Always quote TERYT, derived TERYT, and String columns so leading zeros stay intact
+            const forceQuote = c.isTeryt || c.isTerytDerived || c.type === 'String';
+            return escapeCSVCell(val, forceQuote);
+          }).join(',');
+        });
+        return [headerLine, ...dataLines].join('\n');
+      }
+
+      function buildCSVTContent() {
+        return state.processed.columns.map(c => {
+          if (c.isTeryt || c.isTerytDerived || c.type === 'String') return '"String"';
+          return `"${c.type}"`;
+        }).join(',');
+      }
+
+      function buildDictionaryContent() {
+        const now = new Date().toLocaleString('pl-PL');
+        const lines = [
+          '====================================================================',
+          'SŁOWNIK KOLUMN — BDL GUS -> QGIS Studio',
+          `Data eksportu: ${now}`,
+          `Źródło: ${state.rawSource.fileName || 'Dane użytkownika'}`,
+          `Liczba wierszy: ${state.processed.rows.length} | Liczba kolumn: ${state.processed.columns.length}`,
+          '====================================================================',
+          ''
+        ];
+        state.processed.columns.forEach((c, idx) => {
+          const typeLabel = (c.isTeryt || c.isTerytDerived || c.type === 'String') ? 'String (Excel: @)' : c.type;
+          lines.push(`${idx + 1}. ${c.key} [${typeLabel}]`);
+          lines.push(`   Oryginalna nazwa BDL / opis: ${c.origName}`);
+          if (c.formulaDesc) lines.push(`   Szczegóły / Formuła: ${c.formulaDesc}`);
+          lines.push('');
+        });
+        lines.push('INSTRUKCJA ZŁĄCZENIA W QGIS:');
+        lines.push('1. Wypakuj dane_bdl_qgis.csv i dane_bdl_qgis.csvt do tego samego folderu.');
+        lines.push('2. Przeciągnij plik dane_bdl_qgis.csv do QGIS.');
+        lines.push('3. Połącz warstwę granic gmin PRG (pole JPT_KOD_JE) z polem TERYT z tej tabeli.');
+        return lines.join('\n');
+      }
+
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function downloadZipBundle() {
+        try {
+          const zip = new JSZip();
+          zip.file('dane_bdl_qgis.csv', buildCSVContent());
+          zip.file('dane_bdl_qgis.csvt', buildCSVTContent());
+          zip.file('slownik_kolumn.txt', buildDictionaryContent());
+          const blob = await zip.generateAsync({ type: 'blob' });
+          triggerBlobDownload(blob, 'paczka_bdl_qgis.zip');
+          showToast('Pobrano paczkę ZIP pod QGIS (CSV + CSVT + słownik)!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Błąd generowania paczki ZIP.', 'error');
+        }
+      }
+
+      function downloadCSVOnly() {
+        const blob = new Blob([buildCSVContent()], { type: 'text/csv;charset=utf-8' });
+        triggerBlobDownload(blob, 'dane_bdl_qgis.csv');
+        showToast('Pobrano plik dane_bdl_qgis.csv (UTF-8).', 'success');
+      }
+
+      function downloadCSVTOnly() {
+        const blob = new Blob([buildCSVTContent()], { type: 'text/plain;charset=utf-8' });
+        triggerBlobDownload(blob, 'dane_bdl_qgis.csvt');
+        showToast('Pobrano plik typów dane_bdl_qgis.csvt.', 'success');
+      }
+
+      /**
+       * BULLETPROOF EXCEL (.xlsx) EXPORT:
+       * Explicitly overwrites every SheetJS cell object in TERYT, derived TERYT,
+       * and String columns with { t: 's', v: String(val), z: '@' } so Excel & QGIS
+       * NEVER strip leading zeros (e.g., "0606011" ALWAYS stays 7-character text).
+       * Also adds a second sheet: "Slownik_kolumn".
+       */
+      function downloadCleanedXLSX() {
+        try {
+          const { columns, rows } = state.processed;
+
+          // 1. Build Sheet 1: Dane (with raw strings for text columns, numbers for numeric)
+          const aoa = [columns.map(c => String(c.key))];
+          rows.forEach(r => {
+            aoa.push(columns.map(c => {
+              const v = r[c.key];
+              if (v === null || v === undefined) return '';
+              if (c.isTeryt || c.isTerytDerived || c.type === 'String') {
+                return String(v);
+              }
+              return v;
+            }));
+          });
+
+          // Disable automatic date parsing so nothing gets coerced unexpectedly
+          const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: false });
+
+          // Force every header cell to explicit String
+          columns.forEach((col, cIdx) => {
+            const hdrRef = XLSX.utils.encode_cell({ r: 0, c: cIdx });
+            ws[hdrRef] = { t: 's', v: String(col.key), z: '@' };
+          });
+
+          // CRITICAL FIX: Explicitly overwrite EVERY cell in TERYT, derived TERYT & String columns
+          columns.forEach((col, cIdx) => {
+            const mustBeText = col.isTeryt || col.isTerytDerived || col.type === 'String';
+            for (let rIdx = 1; rIdx <= rows.length; rIdx++) {
+              const rawVal = rows[rIdx - 1][col.key];
+              const cellRef = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+              if (rawVal === null || rawVal === undefined || rawVal === '') {
+                delete ws[cellRef]; // True empty NULL cell in Excel
+                continue;
+              }
+              if (mustBeText) {
+                ws[cellRef] = { t: 's', v: String(rawVal), z: '@' };
+              } else if (typeof rawVal === 'number' && Number.isFinite(rawVal)) {
+                ws[cellRef] = { t: 'n', v: rawVal };
+              }
+            }
+          });
+
+          // Readable column widths (!cols)
+          ws['!cols'] = columns.map(col => {
+            const maxDataLen = rows.reduce((mx, r) => {
+              const s = r[col.key] == null ? '' : String(r[col.key]);
+              return Math.max(mx, s.length);
+            }, String(col.key).length);
+            return { wch: Math.min(42, Math.max(12, maxDataLen + 4)) };
+          });
+
+          // 2. Build Sheet 2: Slownik_kolumn
+          const dictAoa = [
+            ['Lp', 'Nazwa_pola_QGIS', 'Oryginalna_nazwa_BDL', 'Typ_QGIS', 'Format_Excel', 'Opis_lub_Formula']
+          ];
+          columns.forEach((c, idx) => {
+            const isText = c.isTeryt || c.isTerytDerived || c.type === 'String';
+            dictAoa.push([
+              idx + 1,
+              String(c.key),
+              String(c.origName),
+              isText ? 'String' : c.type,
+              isText ? 'Tekst (@) [t:s]' : 'Liczbowy [t:n]',
+              String(c.formulaDesc || 'Kolumna wyczyszczona z BDL GUS')
+            ]);
+          });
+          const wsDict = XLSX.utils.aoa_to_sheet(dictAoa, { cellDates: false });
+          wsDict['!cols'] = [
+            { wch: 6 }, { wch: 26 }, { wch: 44 }, { wch: 12 }, { wch: 18 }, { wch: 38 }
+          ];
+
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Dane_BDL_QGIS');
+          XLSX.utils.book_append_sheet(wb, wsDict, 'Slownik_kolumn');
+
+          XLSX.writeFile(wb, 'dane_bdl_qgis_teryt_safe.xlsx', { bookType: 'xlsx' });
+          showToast(`Pobrano Excel (.xlsx) z wymuszonym formatem tekstowym @ (${state.cleanConfig.terytTargetLength} zn. TERYT)!`, 'success');
+        } catch (err) {
+          console.error('XLSX export failed:', err);
+          showToast('Błąd eksportu do Excela (.xlsx).', 'error');
+        }
+      }
+
+      // ===================================================================
+      // 9. EVENT LISTENERS WIRING
+      // ===================================================================
+      function setupEvents() {
+        document.querySelectorAll('.step-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeStep = parseInt(btn.dataset.step, 10);
+            renderNavigation();
+            if (state.activeStep === 4 && state.processed.rows.length > 0) renderChartPanel();
+            lucide.createIcons();
+          });
+        });
+
+        document.getElementById('btn-goto-step2').addEventListener('click', () => {
+          state.activeStep = 2; renderNavigation(); lucide.createIcons();
+        });
+        document.getElementById('btn-goto-step3').addEventListener('click', () => {
+          state.activeStep = 3; renderNavigation(); lucide.createIcons();
+        });
+        document.getElementById('btn-goto-step4').addEventListener('click', () => {
+          state.activeStep = 4; renderNavigation();
+          if (state.processed.rows.length > 0) renderChartPanel();
+          lucide.createIcons();
+        });
+
+        // Demo Loaders
+        document.getElementById('btn-header-demo').addEventListener('click', loadDemoDataset);
+        document.getElementById('btn-step1-demo').addEventListener('click', loadDemoDataset);
+
+        // Drag & Drop + File Input
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('file-input');
+        dropzone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleFileUpload(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-cyan-400', 'bg-cyan-500/10');
+        });
+        dropzone.addEventListener('dragleave', () => {
+          dropzone.classList.remove('border-cyan-400', 'bg-cyan-500/10');
+        });
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-cyan-400', 'bg-cyan-500/10');
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFileUpload(e.dataTransfer.files[0]);
+        });
+
+        // Paste Box
+        document.getElementById('btn-toggle-paste').addEventListener('click', () => {
+          document.getElementById('paste-container').classList.toggle('hidden');
+          document.getElementById('paste-chevron').classList.toggle('rotate-180');
+        });
+        document.getElementById('btn-process-paste').addEventListener('click', () => {
+          loadPastedData(document.getElementById('paste-textarea').value);
+        });
+
+        // Step 1 Import Settings
+        document.getElementById('select-sheet').addEventListener('change', (e) => {
+          state.rawSource.selectedSheet = e.target.value;
+          parseCurrentSource();
+        });
+        document.getElementById('select-encoding').addEventListener('change', (e) => {
+          state.importConfig.encoding = e.target.value;
+          if (state.rawSource.type === 'csv') parseCurrentSource();
+        });
+        document.getElementById('select-delimiter').addEventListener('change', (e) => {
+          state.importConfig.delimiter = e.target.value;
+          if (state.rawSource.type === 'csv' || state.rawSource.type === 'paste') parseCurrentSource();
+        });
+        document.getElementById('input-skip-rows').addEventListener('input', (e) => {
+          state.importConfig.skipRows = Math.max(0, Math.min(15, parseInt(e.target.value, 10) || 0));
+          if (state.rawSource.type !== 'none') parseCurrentSource();
+        });
+
+        // Step 2 Controls
+        const onCleanChange = () => {
+          recomputeProcessedData();
+          syncStep4Defaults();
+          renderStep2();
+          renderStep3();
+          renderStep4();
+          renderStep5();
+          lucide.createIcons();
+        };
+
+        document.getElementById('select-teryt-col').addEventListener('change', (e) => {
+          state.cleanConfig.terytColIndex = parseInt(e.target.value, 10);
+          onCleanChange();
+        });
+        document.getElementById('select-teryt-format').addEventListener('change', (e) => {
+          state.cleanConfig.terytTargetLength = parseInt(e.target.value, 10);
+          onCleanChange();
+        });
+        document.getElementById('chk-teryt-derived').addEventListener('change', (e) => {
+          state.cleanConfig.terytAddDerived = e.target.checked;
+          onCleanChange();
+        });
+        document.getElementById('chk-fix-numbers').addEventListener('change', (e) => {
+          state.cleanConfig.fixNumbers = e.target.checked;
+          onCleanChange();
+        });
+        document.getElementById('chk-fix-nulls').addEventListener('change', (e) => {
+          state.cleanConfig.fixGusNulls = e.target.checked;
+          onCleanChange();
+        });
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => applyHeaderPreset(btn.dataset.preset));
+        });
+
+        const mapperBody = document.getElementById('column-mapper-body');
+        mapperBody.addEventListener('change', (e) => {
+          if (e.target.dataset.colToggle !== undefined) {
+            state.cleanConfig.columns[parseInt(e.target.dataset.colToggle, 10)].included = e.target.checked;
+            onCleanChange();
+          } else if (e.target.dataset.colType !== undefined) {
+            state.cleanConfig.columns[parseInt(e.target.dataset.colType, 10)].typeOverride = e.target.value;
+            onCleanChange();
+          }
+        });
+        mapperBody.addEventListener('input', (e) => {
+          if (e.target.dataset.colName !== undefined) {
+            const idx = parseInt(e.target.dataset.colName, 10);
+            state.cleanConfig.columns[idx].cleanName = e.target.value;
+            recomputeProcessedData();
+            renderCleanedTable('clean-table-wrap', false);
+            renderStep5();
+            const rowEl = e.target.closest('tr');
+            if (rowEl && rowEl.lastElementChild) rowEl.lastElementChild.textContent = `${e.target.value.length} zn.`;
+          }
+        });
+
+        // Step 3 Calculator Events
+        document.querySelectorAll('.calc-mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.calcMode = btn.dataset.calcMode;
+            renderStep3();
+            lucide.createIcons();
+          });
+        });
+        document.querySelectorAll('.mult-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('calc-ratio-mult').value = btn.dataset.mult;
+            suggestIndicatorName();
+          });
+        });
+        ['calc-ratio-a', 'calc-ratio-b', 'calc-ratio-mult', 'calc-dyn-a', 'calc-dyn-b', 'calc-idx-a'].forEach(id => {
+          document.getElementById(id).addEventListener('change', suggestIndicatorName);
+        });
+        document.getElementById('btn-add-indicator').addEventListener('click', addDerivedIndicator);
+        document.getElementById('derived-list').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-del-ind]');
+          if (!btn) return;
+          state.derivedIndicators = state.derivedIndicators.filter(i => i.id !== btn.dataset.delInd);
+          recomputeProcessedData();
+          syncStep4Defaults();
+          renderStep3();
+          renderStep4();
+          renderStep5();
+          lucide.createIcons();
+          showToast('Usunięto wskaźnik z tabeli.', 'info');
+        });
+
+        // Step 4 Classification Events
+        document.getElementById('class-col').addEventListener('change', (e) => {
+          state.step4.classCol = e.target.value; renderClassificationPanel();
+        });
+        document.getElementById('class-method').addEventListener('change', (e) => {
+          state.step4.classMethod = e.target.value; renderClassificationPanel();
+        });
+        document.getElementById('class-count').addEventListener('change', (e) => {
+          state.step4.classCount = parseInt(e.target.value, 10); renderClassificationPanel();
+        });
+        document.getElementById('class-ramp').addEventListener('change', (e) => {
+          state.step4.colorRamp = e.target.value; renderClassificationPanel();
+        });
+        document.getElementById('btn-copy-breaks').addEventListener('click', () => {
+          if (state.step4.lastBreaksSummary) copyToClipboard(state.step4.lastBreaksSummary, 'Skopiowano przedziały klasowe do QGIS!');
+        });
+
+        // Step 4 Chart Events
+        document.querySelectorAll('.chart-type-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.step4.chartType = btn.dataset.chartType;
+            updateAutoChartTitles();
+            populateStep4Selectors();
+            renderChartPanel();
+          });
+        });
+        document.getElementById('chart-label-col').addEventListener('change', (e) => {
+          state.step4.chartLabelCol = e.target.value;
+          state.step4.chartHighlightUnit = '';
+          populateStep4Selectors();
+          renderClassificationPanel();
+          renderChartPanel();
+          renderStatsReportPanel();
+        });
+        document.getElementById('chart-val-col').addEventListener('change', (e) => {
+          state.step4.chartValCol = e.target.value;
+          updateAutoChartTitles();
+          document.getElementById('chart-title-input').value = state.step4.chartTitle;
+          document.getElementById('chart-ylabel-input').value = state.step4.chartYLabel;
+          renderChartPanel();
+        });
+        document.getElementById('chart-scatter-x').addEventListener('change', (e) => {
+          state.step4.chartScatterX = e.target.value;
+          updateAutoChartTitles();
+          document.getElementById('chart-title-input').value = state.step4.chartTitle;
+          renderChartPanel();
+        });
+        document.getElementById('chart-scatter-y').addEventListener('change', (e) => {
+          state.step4.chartScatterY = e.target.value;
+          updateAutoChartTitles();
+          document.getElementById('chart-title-input').value = state.step4.chartTitle;
+          document.getElementById('chart-ylabel-input').value = state.step4.chartYLabel;
+          renderChartPanel();
+        });
+        document.getElementById('chart-cmp-a').addEventListener('change', (e) => {
+          state.step4.chartCmpA = e.target.value;
+          updateAutoChartTitles();
+          document.getElementById('chart-title-input').value = state.step4.chartTitle;
+          renderChartPanel();
+        });
+        document.getElementById('chart-cmp-b').addEventListener('change', (e) => {
+          state.step4.chartCmpB = e.target.value;
+          updateAutoChartTitles();
+          document.getElementById('chart-title-input').value = state.step4.chartTitle;
+          renderChartPanel();
+        });
+        document.getElementById('chart-cmp-sort').addEventListener('change', (e) => {
+          state.step4.chartCmpSort = e.target.checked; renderChartPanel();
+        });
+        document.getElementById('chart-highlight-unit').addEventListener('change', (e) => {
+          state.step4.chartHighlightUnit = e.target.value; renderChartPanel();
+        });
+        document.getElementById('chart-sort-desc').addEventListener('change', (e) => {
+          state.step4.chartSortDesc = e.target.checked; renderChartPanel();
+        });
+        document.getElementById('chart-show-mean').addEventListener('change', (e) => {
+          state.step4.chartShowMean = e.target.checked; renderChartPanel();
+        });
+        document.getElementById('chart-title-input').addEventListener('input', (e) => {
+          state.step4.chartTitle = e.target.value; renderChartPanel();
+        });
+        document.getElementById('chart-ylabel-input').addEventListener('input', (e) => {
+          state.step4.chartYLabel = e.target.value; renderChartPanel();
+        });
+        document.getElementById('btn-download-png').addEventListener('click', downloadChartPNG);
+
+        // Step 4 Stats & Report Events
+        document.getElementById('stats-col').addEventListener('change', (e) => {
+          state.step4.statsCol = e.target.value; renderStatsReportPanel();
+        });
+        document.getElementById('btn-refresh-report').addEventListener('click', () => {
+          renderStatsReportPanel();
+          showToast('Odświeżono szablon opisu statystycznego.', 'info');
+        });
+        document.getElementById('btn-copy-report').addEventListener('click', () => {
+          const txt = document.getElementById('report-textarea').value;
+          if (txt.trim()) copyToClipboard(txt, 'Opis statystyczny skopiowany do schowka!');
+        });
+
+        // Step 5 Downloads
+        document.getElementById('btn-dl-zip').addEventListener('click', downloadZipBundle);
+        document.getElementById('btn-dl-xlsx').addEventListener('click', downloadCleanedXLSX);
+        document.getElementById('btn-dl-csv').addEventListener('click', downloadCSVOnly);
+        document.getElementById('btn-dl-csvt').addEventListener('click', downloadCSVTOnly);
+      }
+
+      // ===================================================================
+      // 10. INITIALIZATION
+      // ===================================================================
+      window.addEventListener('DOMContentLoaded', () => {
+        setupEvents();
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
