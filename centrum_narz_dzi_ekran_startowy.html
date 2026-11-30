@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Centrum Narzędzi — Suwini33</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col justify-between selection:bg-emerald-500/30">
+
+  <!-- Decorative subtle background glow -->
+  <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+    <div class="absolute -top-32 left-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex-1 flex flex-col justify-center">
+    
+    <!-- Header Section -->
+    <div class="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono text-emerald-400 mb-4 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Workspace • PC / iPad / Mobile</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+        Centrum Narzędzi
+      </h1>
+      <p class="text-sm sm:text-base text-slate-400 mt-3 leading-relaxed">
+        Wybierz aplikację, którą chcesz uruchomić. Wszystkie narzędzia działają w 100% lokalnie w Twojej przeglądarce.
+      </p>
+    </div>
+
+    <!-- App Launcher Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+      <!-- Card 1: Odpytka Visual Studio -->
+      <a href="./odpytka_visual_studio.html" class="group relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/60 hover:bg-slate-900 transition-all duration-200 shadow-xl hover:shadow-emerald-500/10 hover:-translate-y-1">
+        <div>
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              PDF · DOCX · PPTX
+            </span>
+          </div>
+
+          <h2 class="text-xl font-extrabold text-white group-hover:text-emerald-300 transition-colors">
+            Odpytka Visual Studio
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+            Trener aktywnej nauki dla wzrokowców. Własne motywy, Bionic Reading, 5 zakreślaczy, import prezentacji i dokumentów oraz 5 trybów odpytki (Cloze, Fiszki, Quiz, SQL, Tablica).
+          </p>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold text-emerald-400">
+          <span>Uruchom Odpytkę</span>
+          <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+          </svg>
+        </div>
+      </a>
+
+      <!-- Card 2: BDL GUS -> QGIS Studio -->
+      <a href="./bdl_qgis_studio.html" class="group relative flex flex-col justify-between p-6 sm:p-7 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/60 hover:bg-slate-900 transition-all duration-200 shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1">
+        <div>
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center text-slate-950 shadow-lg shadow-cyan-500/20">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+                <line x1="9" y1="3" x2="9" y2="18"/>
+                <line x1="15" y1="6" x2="15" y2="21"/>
+              </svg>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              TERYT 7-zn. · QGIS
+            </span>
+          </div>
+
+          <h2 class="text-xl font-extrabold text-white group-hover:text-cyan-300 transition-colors">
+            BDL GUS → QGIS Studio
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+            Czyszczenie eksportów GUS, nieodwracalna naprawa 7-znakowych kodów TERYT (String / @), kalkulator wskaźników, klasyfikacja Fisher-Jenks, wykresy PNG oraz eksport ZIP (CSV+CSVT) i XLSX.
+          </p>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold text-cyan-400">
+          <span>Uruchom BDL → QGIS</span>
+          <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+          </svg>
+        </div>
+      </a>
+
+    </div>
+  </main>
+
+  <!-- Subtle Footer -->
+  <footer class="py-5 text-center text-xs text-slate-500 border-t border-slate-900">
+    <p>Zapisz tę stronę w zakładkach lub dodaj do ekranu głównego na telefonie / iPadzie.</p>
+  </footer>
+
+</body>
+</html>
