@@ -1,0 +1,759 @@
+<!-- ... existing code ... -->
+  <!-- Document Import Libraries (100% Client-Side) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+
+  <!-- KaTeX (Math Formula Rendering — HTML-only output, zero MathML offset drift) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <style>
+<!-- ... existing code ... -->
+    .tap-word.is-hl {
+      padding: 0.05em 0.18em;
+    }
+    .tap-word:hover {
+      outline: 1.5px dashed var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* KaTeX indivisible math atoms */
+    .math-atom {
+      display: inline;
+      border-radius: 0.35rem;
+      padding: 0.04em 0.18em;
+      vertical-align: baseline;
+    }
+    .math-atom .katex {
+      font-size: 1.06em;
+      color: inherit;
+    }
+    .math-block-atom {
+      display: block;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      text-align: center;
+      padding: 0.55rem 0.75rem;
+      margin: 0.45rem 0;
+      border-radius: 0.75rem;
+      background-color: color-mix(in srgb, var(--surface-2) 65%, transparent);
+      border: 1px solid var(--border);
+    }
+    .math-block-atom .katex-display {
+      margin: 0.15rem 0;
+    }
+    .math-block-atom.is-hl {
+      padding: 0.55rem 0.75rem;
+    }
+
+    /* Continuous Study Sheet (Konspekt) styles */
+<!-- ... existing code ... -->
+            <textarea id="textarea-raw-notes" rows="11" placeholder="# Sekcja 1: Nazwa działu&#10;Pojęcie :: Definicja z {{ważną luką}} oraz wzorem $D = \frac{L}{P} \cdot 1000$&#10;Wzór blokowy (możesz otoczyć [[...]] lub {{...}} jako lukę):&#10;$$r = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum (x_i - \bar{x})^2 \sum (y_i - \bar{y})^2}}$$&#10;&#10;```sql&#10;SELECT g.nazwa, ST_Area(g.geom)&#10;FROM gminy g&#10;WHERE ST_Intersects(g.geom, ST_Buffer(p.geom, 500));&#10;```" class="w-full th-input p-4 text-xs sm:text-sm font-mono leading-relaxed"></textarea>
+<!-- ... existing code ... -->
+      function normalizeAnswer(str) {
+        const map = { 'ą':'a','ć':'c','ę':'e','ł':'l','ń':'n','ó':'o','ś':'s','ź':'z','ż':'z' };
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[ąćęłńóśźż]/g, ch => map[ch] || ch)
+          .replace(/[.,;:!?()'"`$]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+// ... existing code ...
+      // =================================================================
+      // 6. DEMO DATASETS, DOCUMENT IMPORTERS (PDF/DOCX/PPTX) & PARSER
+      // =================================================================
+      function extractCurlyCloze(rawText, defaultHlId) {
+        if (!state.config.detectCurlyCloze) return { text: rawText, highlights: [] };
+        const highlights = [];
+        let result = '';
+        // Supports balanced {{...}}, {{!...}} (safe with nested LaTeX braces like \frac{a}{b}) and [[...]], [[!...]]
+        const prioHl = state.config.highlighters.find(h => h.priority) || state.config.highlighters[1] || state.config.highlighters[0];
+        let i = 0;
+        const n = rawText.length;
+
+        while (i < n) {
+          const isCurly = rawText[i] === '{' && rawText[i + 1] === '{';
+          const isSquare = rawText[i] === '[' && rawText[i + 1] === '[';
+          if (isCurly || isSquare) {
+            let j = i + 2;
+            let isPrio = false;
+            if (rawText[j] === '!') {
+              isPrio = true;
+              j++;
+            }
+            const contentStart = j;
+            let depth = 0;
+            let foundEnd = -1;
+            const openCh = isCurly ? '{' : '[';
+            const closeCh = isCurly ? '}' : ']';
+
+            while (j < n) {
+              if (rawText[j] === '\\' && j + 1 < n) {
+                j += 2;
+                continue;
+              }
+              if (rawText[j] === openCh) {
+                depth++;
+              } else if (rawText[j] === closeCh) {
+                if (depth === 0 && rawText[j + 1] === closeCh) {
+                  foundEnd = j;
+                  break;
+                }
+                if (depth > 0) depth--;
+              }
+              j++;
+            }
+
+            if (foundEnd > contentStart) {
+              const inner = rawText.slice(contentStart, foundEnd);
+              const start = result.length;
+              result += inner;
+              const end = result.length;
+              highlights.push({ start, end, highlighterId: isPrio ? prioHl.id : defaultHlId });
+              i = foundEnd + 2;
+              continue;
+            }
+          }
+          result += rawText[i];
+          i++;
+        }
+
+        return { text: result, highlights };
+      }
+// ... existing code ...
+      // =================================================================
+      // 5. BIONIC READING, KATEX MATH ATOMS & HIGHLIGHT ENGINE
+      // =================================================================
+      function findMathRanges(text) {
+        if (!text || (!text.includes('$') && !text.includes('\\(') && !text.includes('\\['))) return [];
+        const ranges = [];
+        // Matches $$...$$, \[...\], \(...\), and inline $...$ (ignoring escaped \$ and lone currency signs)
+        const regex = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$(?!\s)(?:\\\$|[^$\n])+?(?<!\s)\$)/g;
+        let m;
+        while ((m = regex.exec(text)) !== null) {
+          const raw = m[0];
+          let display = false;
+          let expr = '';
+          if (raw.startsWith('$$') && raw.endsWith('$$')) {
+            display = true;
+            expr = raw.slice(2, -2);
+          } else if (raw.startsWith('\\[') && raw.endsWith('\\]')) {
+            display = true;
+            expr = raw.slice(2, -2);
+          } else if (raw.startsWith('\\(') && raw.endsWith('\\)')) {
+            display = false;
+            expr = raw.slice(2, -2);
+          } else {
+            display = false;
+            expr = raw.slice(1, -1);
+          }
+          if (!expr.trim()) continue;
+          ranges.push({ start: m.index, end: m.index + raw.length, expr, display });
+        }
+        return ranges;
+      }
+
+      function renderMathInnerHTML(expr, display = false) {
+        if (window.katex && typeof window.katex.renderToString === 'function') {
+          try {
+            return window.katex.renderToString(expr.trim(), {
+              displayMode: Boolean(display),
+              throwOnError: false,
+              output: 'html',
+              strict: false
+            });
+          } catch (_) { /* fallback below */ }
+        }
+        return `<code class="font-mono">${escHtml(expr.trim())}</code>`;
+      }
+
+      function applyBionicToPlainText(text, enabled) {
+        if (!enabled) return escHtml(text);
+        // Split keeping words (Polish letters + digits) vs separators
+        return text.replace(/([A-Za-zÀ-ÖØ-öø-ÿĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9_]+)/g, (word) => {
+          if (word.length <= 1) return `<b class="bionic-b">${escHtml(word)}</b>`;
+          const splitAt = Math.max(1, Math.ceil(word.length * 0.4));
+          return `<b class="bionic-b">${escHtml(word.slice(0, splitAt))}</b>${escHtml(word.slice(splitAt))}`;
+        });
+      }
+
+      // Renders plain text with optional Bionic Reading while keeping KaTeX formulas as indivisible atoms
+      function renderTextWithMathAndBionic(text, enabled, isSql = false) {
+        if (!text) return '';
+        if (isSql) return escHtml(text);
+        const mathRanges = findMathRanges(text);
+        if (!mathRanges.length) return applyBionicToPlainText(text, enabled);
+
+        let html = '';
+        let cursor = 0;
+        for (const m of mathRanges) {
+          if (m.start > cursor) {
+            html += applyBionicToPlainText(text.slice(cursor, m.start), enabled);
+          }
+          const rawLen = m.end - m.start;
+          html += `<span class="math-atom${m.display ? ' math-block-atom' : ''}" data-raw-len="${rawLen}">${renderMathInnerHTML(m.expr, m.display)}</span>`;
+          cursor = m.end;
+        }
+        if (cursor < text.length) {
+          html += applyBionicToPlainText(text.slice(cursor), enabled);
+        }
+        return html;
+      }
+
+      function normalizeHighlightRanges(text, ranges, isSql = false) {
+        if (!Array.isArray(ranges) || !ranges.length) return [];
+        const len = text.length;
+        const mathRanges = isSql ? [] : findMathRanges(text);
+
+        const valid = ranges
+          .map(r => {
+            let start = Math.max(0, Math.min(len, r.start));
+            let end = Math.max(0, Math.min(len, r.end));
+            // Snap any highlight overlapping a math atom to cover the entire formula cleanly
+            for (const m of mathRanges) {
+              if (start < m.end && end > m.start) {
+                start = Math.min(start, m.start);
+                end = Math.max(end, m.end);
+              }
+            }
+            return { start, end, highlighterId: r.highlighterId };
+          })
+          .filter(r => r.end > r.start)
+          .sort((a, b) => a.start - b.start || b.end - a.end);
+
+        // Flatten overlaps cleanly (later/higher-start trimmed)
+        const out = [];
+        for (const r of valid) {
+          if (!out.length) {
+            out.push({ ...r });
+          } else {
+            const prev = out[out.length - 1];
+            if (r.start <= prev.end) {
+              if (r.highlighterId === prev.highlighterId) {
+                prev.end = Math.max(prev.end, r.end);
+              } else if (r.end > prev.end) {
+                out.push({ start: prev.end, end: r.end, highlighterId: r.highlighterId });
+              }
+            } else {
+              out.push({ ...r });
+            }
+          }
+        }
+        return out;
+      }
+
+      function buildTextSegments(text, highlights, isSql = false) {
+        const clean = normalizeHighlightRanges(text, highlights, isSql);
+        const segments = [];
+        let cursor = 0;
+        for (const h of clean) {
+          if (h.start > cursor) {
+            segments.push({ text: text.slice(cursor, h.start), start: cursor, end: h.start, highlighterId: null });
+          }
+          segments.push({ text: text.slice(h.start, h.end), start: h.start, end: h.end, highlighterId: h.highlighterId });
+          cursor = h.end;
+        }
+        if (cursor < text.length) {
+          segments.push({ text: text.slice(cursor), start: cursor, end: text.length, highlighterId: null });
+        }
+        return segments;
+      }
+
+      function getHighlighterById(id) {
+        return state.config.highlighters.find(h => h.id === id) || state.config.highlighters[0];
+      }
+
+      function renderHighlightedHTML(text, highlights, { bionic = state.config.bionicReading, isSql = false } = {}) {
+        const useBionic = bionic && !isSql;
+        const segs = buildTextSegments(text, highlights, isSql);
+        return segs.map(seg => {
+          const inner = renderTextWithMathAndBionic(seg.text, useBionic, isSql);
+          if (!seg.highlighterId) return inner;
+          const hl = getHighlighterById(seg.highlighterId);
+          return `<mark class="hl-mark" title="${escHtml(hl.name)}" style="background-color:${hexToRgba(hl.color, 0.28)}; border-bottom: 2px solid ${hl.color}; color: inherit;">${inner}</mark>`;
+        }).join('');
+      }
+
+      // Render interactive Tap-to-Highlight HTML for Step 2 (math formulas are single-click atoms!)
+      function renderTapTokensHTML(card) {
+        const text = card.body;
+        const clean = normalizeHighlightRanges(text, card.highlights, card.isSql);
+        const mathRanges = card.isSql ? [] : findMathRanges(text);
+
+        const renderPlainChunk = (chunkText, baseOffset) => {
+          const tokenRegex = /([A-Za-zÀ-ÖØ-öø-ÿĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9_]+|\s+|[^\sA-Za-zÀ-ÖØ-öø-ÿĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9_]+)/g;
+          let match;
+          let out = '';
+          while ((match = tokenRegex.exec(chunkText)) !== null) {
+            const tok = match[0];
+            const start = baseOffset + match.index;
+            const end = start + tok.length;
+            const mid = Math.floor((start + end) / 2);
+            const found = clean.find(h => mid >= h.start && mid < h.end);
+            const hl = found ? getHighlighterById(found.highlighterId) : null;
+            const isWord = /^[A-Za-zÀ-ÖØ-öø-ÿĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9_]+$/.test(tok);
+
+            if (!isWord) {
+              if (hl) {
+                out += `<span style="background-color:${hexToRgba(hl.color, 0.28)}; border-bottom:2px solid ${hl.color};">${escHtml(tok)}</span>`;
+              } else {
+                out += escHtml(tok);
+              }
+              continue;
+            }
+
+            const style = hl
+              ? `background-color:${hexToRgba(hl.color, 0.28)}; border-bottom:2px solid ${hl.color};`
+              : '';
+            const inner = applyBionicToPlainText(tok, state.config.bionicReading && !card.isSql);
+            out += `<span class="tap-word${hl ? ' is-hl' : ''}" data-card-id="${card.id}" data-start="${start}" data-end="${end}" style="${style}">${inner}</span>`;
+          }
+          return out;
+        };
+
+        let html = '';
+        let cursor = 0;
+        for (const m of mathRanges) {
+          if (m.start > cursor) {
+            html += renderPlainChunk(text.slice(cursor, m.start), cursor);
+          }
+          const mid = Math.floor((m.start + m.end) / 2);
+          const found = clean.find(h => mid >= h.start && mid < h.end);
+          const hl = found ? getHighlighterById(found.highlighterId) : null;
+          const style = hl
+            ? `background-color:${hexToRgba(hl.color, 0.28)}; border-bottom:2px solid ${hl.color};`
+            : '';
+          html += `<span class="tap-word math-atom${m.display ? ' math-block-atom' : ''}${hl ? ' is-hl' : ''}" title="Kliknij wzór, aby zakreślić / usunąć" data-card-id="${card.id}" data-start="${m.start}" data-end="${m.end}" data-raw-len="${m.end - m.start}" style="${style}">${renderMathInnerHTML(m.expr, m.display)}</span>`;
+          cursor = m.end;
+        }
+        if (cursor < text.length) {
+          html += renderPlainChunk(text.slice(cursor), cursor);
+        }
+        return html;
+      }
+// ... existing code ...
+        if (card.isSql) {
+          const sqlRe = /\b(ST_[A-Za-z0-9_]+|LEFT JOIN|INNER JOIN|GROUP BY|ORDER BY|HAVING|USING GIST|EPSG:\d+|CREATE INDEX|ANALYZE)\b/gi;
+          let m;
+          while ((m = sqlRe.exec(text)) !== null) {
+            tryPush(m.index, m.index + m[0].length, blue);
+          }
+        } else {
+          // 0. Detect KaTeX math formulas first -> highlight in BLUE (Składnia / Wzór / SQL)
+          const mathRanges = findMathRanges(text);
+          for (const mr of mathRanges) {
+            tryPush(mr.start, mr.end, blue);
+          }
+
+          // 1. Key lead concept before "(" or ":" or "—" (classic konspekt bullet anchor)
+// ... existing code ...
+        card.highlights = normalizeHighlightRanges(text, ranges, card.isSql);
+        return card.highlights.length;
+      }
+// ... existing code ...
+      function applyHighlightToRange(card, start, end, hlId) {
+        if (end <= start) return;
+        // Snap target range to full KaTeX atom boundaries if it overlaps a formula
+        if (!card.isSql) {
+          for (const m of findMathRanges(card.body)) {
+            if (start < m.end && end > m.start) {
+              start = Math.min(start, m.start);
+              end = Math.max(end, m.end);
+            }
+          }
+        }
+        const existing = normalizeHighlightRanges(card.body, card.highlights, card.isSql);
+        const next = [];
+        let exactSameRemoved = false;
+
+        for (const r of existing) {
+          if (r.end <= start || r.start >= end) {
+            next.push(r);
+          } else {
+            // Overlap! If clicking the exact token with same color, toggle off
+            if (r.start === start && r.end === end && r.highlighterId === hlId) {
+              exactSameRemoved = true;
+              continue;
+            }
+            if (r.start < start) next.push({ start: r.start, end: start, highlighterId: r.highlighterId });
+            if (r.end > end) next.push({ start: end, end: r.end, highlighterId: r.highlighterId });
+          }
+        }
+
+        if (hlId !== 'eraser' && !exactSameRemoved) {
+          next.push({ start, end, highlighterId: hlId });
+        }
+
+        card.highlights = normalizeHighlightRanges(card.body, next, card.isSql);
+        saveState();
+      }
+// ... existing code ...
+          // Structured line-by-line parser supporting headers, ```sql```, $$math$$, pairs, P:/O:, numbered lines
+          const lines = text.split('\n');
+          let inCode = false;
+          let codeBuf = [];
+          let inMathBlock = false;
+          let mathBuf = [];
+          let codeTitle = '';
+          let pendingQ = null;
+
+          for (let i = 0; i < lines.length; i++) {
+            const rawLine = lines[i];
+            const line = rawLine.trim();
+
+            if (line.startsWith('\x60\x60\x60')) {
+              if (!inCode) {
+                inCode = true;
+                codeBuf = [];
+              } else {
+                inCode = false;
+                pushCard(codeTitle || 'Blok SQL / Kod', codeBuf.join('\n'), true);
+                codeTitle = '';
+                codeBuf = [];
+              }
+              continue;
+            }
+            if (inCode) {
+              codeBuf.push(rawLine);
+              continue;
+            }
+
+            // Multi-line display math block $$ ... $$
+            if (line === '$$' || (line.startsWith('$$') && !line.slice(2).includes('$$'))) {
+              if (!inMathBlock) {
+                inMathBlock = true;
+                mathBuf = [line];
+              } else {
+                mathBuf.push(line);
+                inMathBlock = false;
+                pushCard(codeTitle || 'Wzór matematyczny', mathBuf.join('\n'), false, { isBodyOnly: !codeTitle });
+                codeTitle = '';
+                mathBuf = [];
+              }
+              continue;
+            }
+            if (inMathBlock) {
+              mathBuf.push(rawLine);
+              if (line.endsWith('$$')) {
+                inMathBlock = false;
+                pushCard(codeTitle || 'Wzór matematyczny', mathBuf.join('\n'), false, { isBodyOnly: !codeTitle });
+                codeTitle = '';
+                mathBuf = [];
+              }
+              continue;
+            }
+
+            if (!line) continue;
+// ... existing code ...
+            if (mode !== 'pairs' && line.endsWith(':') && line.length < 75 && !/^P:/i.test(line) && !/^O:/i.test(line)) {
+              const nextLine = (lines[i + 1] || '').trim();
+              if (nextLine.startsWith('\x60\x60\x60') || nextLine.startsWith('$$') || /^\s*(SELECT|CREATE|WITH)\b/i.test(nextLine)) {
+                codeTitle = line.slice(0, -1).replace(/\*\*/g, '');
+              } else {
+                ensureSection(line.slice(0, -1).replace(/\*\*/g, ''));
+              }
+              continue;
+            }
+// ... existing code ...
+        const toggleBtn = document.getElementById('btn-preview-toggle-cloze');
+        toggleBtn.textContent = state.previewAsCloze ? 'Pokaż normalne zakreślenia' : 'Pokaż jako luki Cloze';
+
+        const sampleText = 'Funkcja ST_Intersects(A, B) zwraca TRUE, gdy geometrie mają choć jeden punkt wspólny. Wskaźnik gęstości: $D = \\frac{L}{P} \\cdot 1000$. Pułapka: w EPSG:4326 bufor liczony jest w stopniach zamiast w metrach (użyj EPSG:2180).';
+        const sampleSpans = [
+          { phrase: 'ST_Intersects(A, B)', hl: hls[2] },
+          { phrase: 'choć jeden punkt wspólny', hl: hls[0] },
+          { phrase: '$D = \\frac{L}{P} \\cdot 1000$', hl: hls[2] },
+          { phrase: 'w stopniach zamiast w metrach', hl: hls[1] },
+          { phrase: 'EPSG:2180', hl: hls[4] }
+        ];
+
+        const ranges = [];
+        sampleSpans.forEach(sp => {
+          const idx = sampleText.indexOf(sp.phrase);
+          if (idx >= 0) ranges.push({ start: idx, end: idx + sp.phrase.length, highlighterId: sp.hl.id });
+        });
+
+        let bodyHtml = '';
+        if (!state.previewAsCloze) {
+          bodyHtml = renderHighlightedHTML(sampleText, ranges, { bionic: cfg.bionicReading, isSql: false });
+        } else {
+          const segs = buildTextSegments(sampleText, ranges, false);
+          bodyHtml = segs.map(seg => {
+            if (!seg.highlighterId) return renderTextWithMathAndBionic(seg.text, cfg.bionicReading, false);
+            const hl = getHighlighterById(seg.highlighterId);
+            if (!hl.cloze) {
+              return `<mark class="hl-mark" style="background:${hexToRgba(hl.color, 0.25)}; border-bottom:2px solid ${hl.color}; color:inherit;">${renderTextWithMathAndBionic(seg.text, cfg.bionicReading, false)}</mark>`;
+            }
+            const isMath = findMathRanges(seg.text).length > 0;
+            const label = isMath
+              ? '∑ Wzór'
+              : (cfg.hintMode === 'first-letter' ? `${seg.text[0]}… (${seg.text.length})` : '••••••••');
+            return `<span class="cloze-mask" style="background:${hexToRgba(hl.color, 0.22)}; border-color:${hl.color}; color:${hl.color};">${escHtml(label)}</span>`;
+          }).join('');
+        }
+// ... existing code ...
+                        <div class="study-content th-text ${card.mastered ? 'opacity-65' : ''}">
+                          ${showLeadTerm ? `<strong class="font-extrabold th-text">${renderTextWithMathAndBionic(card.term, false)}</strong><span class="th-muted mx-1.5">—</span>` : ''}<span data-card-body="${card.id}">${renderedBody}</span>
+                        </div>
+                      `}
+                      ${card.anchor ? `<div class="text-[11px] th-muted">💡 <span class="th-accent-text font-medium">${renderTextWithMathAndBionic(card.anchor, false)}</span></div>` : ''}
+                    </div>
+                  </div>
+// ... existing code ...
+                  <button type="button" data-auto-hl-sec="${sec.id}" title="Auto-podkreśl kluczowe pojęcia w tej sekcji" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold th-surface-2 border th-accent-text hover:opacity-90 cursor-pointer">✨ Podkreśl</button>
+                  <button type="button" data-add-card="${sec.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold th-surface-2 border th-text hover:opacity-90 cursor-pointer">+ Punkt</button>
+                  <button type="button" data-add-math="${sec.id}" title="Dodaj punkt ze wzorem KaTeX" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold th-surface-2 border th-accent-text hover:opacity-90 cursor-pointer">+ ∑ Wzór</button>
+                  <button type="button" data-add-sql="${sec.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold th-surface-2 border th-accent-text hover:opacity-90 cursor-pointer">+ SQL</button>
+                  <button type="button" data-del-sec="${sec.id}" title="Usuń sekcję" class="px-2 py-1.5 rounded-lg text-[11px] font-bold th-surface-2 border hover:opacity-80 cursor-pointer" style="color:var(--danger);">Usuń</button>
+                </div>
+              </div>
+// ... existing code ...
+      function getClozeSegmentsForCard(card) {
+        const clozeHlIds = new Set(state.config.highlighters.filter(h => h.cloze).map(h => h.id));
+        const hls = normalizeHighlightRanges(card.body, card.highlights, card.isSql);
+        const clozeCount = hls.filter(h => clozeHlIds.has(h.highlighterId)).length;
+
+        // If card has NO cloze-enabled highlights yet, prefer math formulas or longest key words so Cloze ALWAYS works!
+        if (clozeCount === 0) {
+          const fallbackHls = [];
+          const mathRanges = card.isSql ? [] : findMathRanges(card.body);
+          if (mathRanges.length) {
+            mathRanges.slice(0, 3).forEach(mr => {
+              fallbackHls.push({ start: mr.start, end: mr.end, highlighterId: state.config.highlighters[2]?.id || state.config.highlighters[0].id });
+            });
+          } else {
+            const regex = /[A-Za-zÀ-ÖØ-öø-ÿĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9_]{6,}/g;
+            let m;
+            const candidates = [];
+            while ((m = regex.exec(card.body)) !== null) {
+              candidates.push({ start: m.index, end: m.index + m[0].length });
+            }
+            const step = Math.max(1, Math.floor(candidates.length / 3));
+            for (let i = 0; i < candidates.length && fallbackHls.length < 3; i += step) {
+              fallbackHls.push({ ...candidates[i], highlighterId: state.config.highlighters[0].id });
+            }
+          }
+          return buildTextSegments(card.body, fallbackHls, card.isSql).map(seg => ({
+            ...seg,
+            isCloze: Boolean(seg.highlighterId)
+          }));
+        }
+
+        return buildTextSegments(card.body, hls, card.isSql).map(seg => ({
+          ...seg,
+          isCloze: Boolean(seg.highlighterId && clozeHlIds.has(seg.highlighterId))
+        }));
+      }
+// ... existing code ...
+      // --- MODE 1: CLOZE (CZARNE PASKI / LUKI) ---
+      function renderClozeMode(stage, card, sec) {
+        const segs = getClozeSegmentsForCard(card);
+        const isTyping = state.arena.clozeInputMode;
+        const useBionic = state.config.bionicReading && !card.isSql;
+
+        let clozeIdx = 0;
+        const bodyHtml = segs.map(seg => {
+          if (!seg.isCloze) {
+            if (seg.highlighterId) {
+              const hl = getHighlighterById(seg.highlighterId);
+              return `<mark class="hl-mark" style="background:${hexToRgba(hl.color, 0.24)}; border-bottom:2px solid ${hl.color}; color:inherit;">${renderTextWithMathAndBionic(seg.text, useBionic, card.isSql)}</mark>`;
+            }
+            return renderTextWithMathAndBionic(seg.text, useBionic, card.isSql);
+          }
+
+          const idx = clozeIdx++;
+          const hl = getHighlighterById(seg.highlighterId);
+          const isOpen = state.arena.clozeRevealedSet.has(idx) || state.arena.revealed;
+          const hasMath = !card.isSql && findMathRanges(seg.text).length > 0;
+          const renderedAnswer = renderTextWithMathAndBionic(seg.text, false, card.isSql);
+
+          if (!isTyping) {
+            if (isOpen) {
+              return `<span data-cloze-toggle="${idx}" class="cloze-mask" style="background:${hexToRgba(hl.color, 0.28)}; border-color:${hl.color}; color:var(--text);">${renderedAnswer}</span>`;
+            }
+            const firstLetterHint = hasMath
+              ? '∑ Wzór (kliknij)'
+              : ((state.config.hintMode === 'first-letter' || state.arena.hintShown)
+                  ? `${seg.text[0]}… (${seg.text.length})`
+                  : '••••••••');
+            return `<span data-cloze-toggle="${idx}" title="Kliknij, aby odkryć" class="cloze-mask" style="background:${hexToRgba(hl.color, 0.22)}; border-color:${hl.color}; color:${hl.color};">${escHtml(firstLetterHint)}</span>`;
+          } else {
+            const val = state.arena.clozeTypedValues[idx] || '';
+            if (state.arena.clozeChecked) {
+              const ok = isTolerantAnswerMatch(val, seg.text);
+              const col = ok ? state.config.colors.success : state.config.colors.danger;
+              return `<span class="cloze-mask" style="background:${hexToRgba(col, 0.18)}; border-color:${col}; color:var(--text);">${ok ? '✓ ' + renderedAnswer : `✗ ${escHtml(val || '—')} → ${renderedAnswer}`}</span>`;
+            }
+            const ph = hasMath ? 'wpisz wzór...' : (state.config.hintMode === 'first-letter' ? `${seg.text[0]}...` : 'wpisz...');
+            return `<input type="text" data-cloze-input="${idx}" value="${escHtml(val)}" placeholder="${escHtml(ph)}" class="cloze-input" style="border-color:${hl.color};">`;
+          }
+        }).join('');
+
+        const modeToggleBtn = `
+          <div class="inline-flex p-0.5 rounded-lg th-surface-2 border text-[11px]">
+            <button data-cloze-mode="click" type="button" class="px-2.5 py-1 rounded-md font-bold cursor-pointer" style="background:${!isTyping ? 'var(--accent)' : 'transparent'}; color:${!isTyping ? '#090d14' : 'var(--muted)'};">Klikanie</button>
+            <button data-cloze-mode="type" type="button" class="px-2.5 py-1 rounded-md font-bold cursor-pointer" style="background:${isTyping ? 'var(--accent)' : 'transparent'}; color:${isTyping ? '#090d14' : 'var(--muted)'};">Wpisywanie</button>
+          </div>`;
+
+        const hdr = renderCardHeaderBar(card, sec, modeToggleBtn);
+        const allRevealed = state.arena.revealed || state.arena.clozeChecked || (clozeIdx > 0 && state.arena.clozeRevealedSet.size >= clozeIdx);
+
+        stage.innerHTML = `
+          <div class="max-w-3xl mx-auto th-surface border rounded-2xl overflow-hidden shadow-xl anim-in" style="${hdr.sw.cardStyle}">
+            ${hdr.html}
+            <div class="p-6 space-y-5">
+              <div class="text-lg sm:text-xl font-extrabold th-text">${renderTextWithMathAndBionic(card.term, false)}</div>
+              <div class="${card.isSql ? 'study-code p-4 rounded-xl th-bg border th-border' : 'study-content'} leading-loose">${bodyHtml}</div>
+
+              ${state.arena.hintShown && card.anchor ? `<div class="p-3 rounded-xl th-surface-2 border text-xs th-accent-text font-semibold">💡 Kotwica wzrokowa: ${renderTextWithMathAndBionic(card.anchor, false)}</div>` : ''}
+// ... existing code ...
+                <div ${!state.arena.revealed ? 'id="fc-click-surface" title="Kliknij, aby obrócić kartę"' : ''} class="space-y-2 text-center py-4 ${!state.arena.revealed ? 'cursor-pointer rounded-xl hover:opacity-90 transition' : ''}">
+                  <div class="text-[11px] uppercase tracking-wider font-bold th-muted">Pojęcie / Zagadnienie</div>
+                  <h3 class="text-xl sm:text-2xl font-extrabold th-text">${renderTextWithMathAndBionic(card.term, false)}</h3>
+                </div>
+
+                ${state.arena.hintShown && !state.arena.revealed ? `
+                  <div class="p-3.5 rounded-xl th-surface-2 border text-xs space-y-1 text-center">
+                    ${card.anchor ? `<div class="th-accent-text font-bold">💡 Skojarzenie: ${renderTextWithMathAndBionic(card.anchor, false)}</div>` : ''}
+                    <div class="th-muted">Początek odpowiedzi: <span class="font-mono th-text">${escHtml(firstWords)}</span></div>
+                  </div>` : ''}
+
+                ${!state.arena.revealed ? `
+                  <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    ${state.config.hintMode !== 'exam' ? `<button id="btn-arena-hint" type="button" class="px-4 py-2.5 rounded-xl text-xs font-bold th-surface-2 border th-text hover:opacity-90 cursor-pointer">💡 Podpowiedź (H)</button>` : ''}
+                    <button id="btn-fc-reveal" type="button" class="px-6 py-3 rounded-xl text-sm font-extrabold th-accent-bg shadow-lg hover:opacity-95 cursor-pointer">Obróć fiszkę (Spacja)</button>
+                  </div>` : `
+                  <div class="pt-5 border-t th-border space-y-4 anim-in">
+                    <div class="${card.isSql ? 'study-code p-4 rounded-xl th-bg border th-border' : 'study-content th-text'}">${renderHighlightedHTML(card.body, card.highlights, { bionic: state.config.bionicReading, isSql: card.isSql })}</div>
+                    ${card.anchor ? `<div class="text-xs th-muted">💡 Kotwica: <strong class="th-text">${renderTextWithMathAndBionic(card.anchor, false)}</strong></div>` : ''}
+                    ${renderRatingBar()}
+                  </div>`}
+// ... existing code ...
+          return `
+            <button data-quiz-opt="${idx}" type="button" ${answered !== null ? 'disabled' : ''} class="w-full text-left p-4 rounded-xl border transition flex items-start gap-3 ${answered === null ? 'cursor-pointer hover:opacity-90' : 'cursor-default'}" style="background:${bg}; border-color:${border};">
+              <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0" style="background:var(--surface); border:1px solid var(--border); color:var(--accent);">${letters[idx]}</span>
+              <span class="text-xs sm:text-sm th-text leading-relaxed">${renderTextWithMathAndBionic(opt.text, false)}</span>
+            </button>`;
+        }).join('');
+
+        stage.innerHTML = `
+          <div class="max-w-3xl mx-auto th-surface border rounded-2xl overflow-hidden shadow-xl anim-in" style="${hdr.sw.cardStyle}">
+            ${hdr.html}
+            <div class="p-6 space-y-5">
+              <div class="space-y-1.5">
+                <div class="text-xs font-bold th-muted uppercase tracking-wider">${escHtml(q.promptLabel)}</div>
+                <div class="${q.askForTerm ? 'study-content th-text' : 'text-lg sm:text-xl font-extrabold th-text'}">${renderTextWithMathAndBionic(q.promptText, false)}</div>
+              </div>
+// ... existing code ...
+                if (!shouldMask) {
+                  return renderTextWithMathAndBionic(seg.text, state.config.bionicReading && !card.isSql, card.isSql);
+                }
+                const key = `${card.id}:${sIdx}`;
+                const hl = getHighlighterById(seg.highlighterId);
+                const open = state.arena.boardRevealedSegs.has(key);
+                const hasMath = !card.isSql && findMathRanges(seg.text).length > 0;
+                return `<span data-board-seg="${key}" class="cloze-mask" style="background:${hexToRgba(hl.color, open ? 0.3 : 0.22)}; border-color:${hl.color}; color:${open ? 'var(--text)' : hl.color};">${open ? renderTextWithMathAndBionic(seg.text, false, card.isSql) : (hasMath ? '∑ •••' : '••••••')}</span>`;
+              }).join('');
+            } else {
+              bodyHtml = renderHighlightedHTML(card.body, card.highlights, { bionic: state.config.bionicReading, isSql: card.isSql });
+            }
+
+            return `
+              <div class="p-3.5 rounded-xl th-surface-2 border space-y-2" style="border-left: 4px solid ${sec.color};">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold th-text">${renderTextWithMathAndBionic(card.term, false)}</div>
+                  ${card.starred ? `<span class="text-xs" style="color:#facc15;">★</span>` : ''}
+                </div>
+// ... existing code ...
+        // Mouse Selection Highlight Helper (KaTeX-aware raw offset walker)
+        function getRawOffsetInContainer(container, targetNode, targetOffset, isEnd = false) {
+          let offset = 0;
+          let found = false;
+          const walk = (node) => {
+            if (found) return;
+            if (node === targetNode) {
+              if (node.nodeType === 3) {
+                offset += targetOffset;
+                found = true;
+                return;
+              }
+              const kids = node.childNodes;
+              const lim = Math.min(targetOffset, kids.length);
+              for (let i = 0; i < lim; i++) {
+                walk(kids[i]);
+                if (found) return;
+              }
+              found = true;
+              return;
+            }
+            if (node.nodeType === 1 && node.dataset && node.dataset.rawLen) {
+              const rawLen = parseInt(node.dataset.rawLen, 10) || 0;
+              if (node.contains(targetNode)) {
+                offset += isEnd ? rawLen : 0;
+                found = true;
+                return;
+              }
+              offset += rawLen;
+              return;
+            }
+            if (node.nodeType === 3) {
+              offset += (node.nodeValue || '').length;
+              return;
+            }
+            if (node.nodeType === 1) {
+              for (const ch of node.childNodes) {
+                walk(ch);
+                if (found) return;
+              }
+            }
+          };
+          walk(container);
+          return offset;
+        }
+
+        function applyCurrentMouseSelection() {
+          const sel = window.getSelection();
+          if (!sel || sel.isCollapsed || !sel.rangeCount) {
+            showToast('Zaznacz najpierw fragment tekstu w treści karty.', 'info');
+            return;
+          }
+          const range = sel.getRangeAt(0);
+          const container = range.commonAncestorContainer.nodeType === 1
+            ? range.commonAncestorContainer.closest('[data-card-body]')
+            : range.commonAncestorContainer.parentElement?.closest('[data-card-body]');
+          if (!container) return;
+
+          const card = state.cards.find(c => c.id === container.dataset.cardBody);
+          if (!card) return;
+
+          const start = getRawOffsetInContainer(container, range.startContainer, range.startOffset, false);
+          const end = getRawOffsetInContainer(container, range.endContainer, range.endOffset, true);
+          if (end <= start) return;
+
+          applyHighlightToRange(card, start, end, state.activeHighlighterId);
+          sel.removeAllRanges();
+          renderVisualEditor();
+          renderHeader();
+          playTone('tap');
+        }
+        document.getElementById('btn-apply-selection').addEventListener('click', applyCurrentMouseSelection);
+// ... existing code ...
+          const btnAddMath = e.target.closest('[data-add-math]');
+          if (btnAddMath) {
+            const newId = uid('crd');
+            state.cards.push({
+              id: newId, sectionId: btnAddMath.dataset.addMath,
+              term: 'Nowy wzór matematyczny / statystyczny',
+              body: 'Wskaźnik gęstości zaludnienia: $$D = \\frac{L}{P}$$ gdzie $L$ to liczba ludności, a $P$ to powierzchnia w $\\text{km}^2$.',
+              isSql: false, anchor: '', highlights: [], mastered: false, starred: false,
+              stats: { attempts: 0, correct: 0, wrong: 0, lastRating: null }
+            });
+            autoHighlightCard(state.cards[state.cards.length - 1], false);
+            state.editingCardId = newId; saveState(); renderAll();
+            return;
+          }
+          const btnAddSql = e.target.closest('[data-add-sql]');
+// ... existing code ...
